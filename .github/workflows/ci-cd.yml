@@ -1,38 +1,93 @@
 name: Python DevOps Automation CI/CD
 
 on:
-    push:
-        branches: [ main ]
-    pull_request:
-        branches: [ main ]
-    
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
 permissions:
-    contents: read
-    
+  contents: read
+
+env:
+  REGISTRY: c8n.io
+  PROJECT: daniel-marius
+  IMAGE: devops-automation
+
 jobs:
-    test:
-        runs-on: ubuntu-latest
+  test:
+    runs-on: ubuntu-latest
 
-        steps:
-            - name: Checkout repository
-              uses: actions/checkout@v6
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
 
-            - name: Install uv
-              uses: astral-sh/setup-uv@v7
-              with:
-                enable-cache: true
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
 
-            - name: Install Python
-              run: uv python install 3.15
+      - name: Install Python
+        run: uv python install 3.15
 
-            - name: Install dependencies
-              run: uv sync --locked --all-groups
+      - name: Install dependencies
+        run: uv sync --locked --all-groups
 
-            - name: Run pipeline example
-              run: uv run devops-automation
+      - name: Run pipeline example
+        run: uv run devops-automation
 
-            - name: Run lint
-              run: uv run ruff check .
+      - name: Run lint
+        run: uv run ruff check .
 
-            - name: Run tests
-              run: uv run pytest -v
+      - name: Run tests
+        run: uv run pytest -v
+
+  build-and-push:
+    name: Build and Push Container
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Authenticate with 8gears using GitHub OIDC
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          RESPONSE=$(curl -fsS \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${REGISTRY}")
+
+          TOKEN=$(echo "$RESPONSE" | jq -er '.value')
+
+          printf '%s' "$TOKEN" | docker login \
+            "$REGISTRY" \
+            --username not-relevant \
+            --password-stdin
+
+      - name: Build and Push Image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.PROJECT }}/${{ env.IMAGE }}:latest
+            ${{ env.REGISTRY }}/${{ env.PROJECT }}/${{ env.IMAGE }}:${{ github.sha }}
+
+      - name: Verify Image Push
+        run: |
+          docker pull \
+            "$REGISTRY/$PROJECT/$IMAGE:${GITHUB_SHA}"
+
+      - name: Logout from 8gears
+        if: always()
+        run: docker logout "$REGISTRY"
