@@ -3,6 +3,17 @@ FROM python:3.15-slim
 # Copy the pinned uv executables into the image.
 COPY --from=ghcr.io/astral-sh/uv:0.12.17 /uv /uvx /bin/
 
+# Apply available Debian security updates.
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
+
+# Upgrade vulnerable packages included in the base Python installation.
+RUN python -m pip install --no-cache-dir --upgrade \
+    "msgpack>=1.2.3" \
+    "setuptools>=78.1.1" \
+    "urllib3>=2.8.0"
+
 # Set the application working directory.
 WORKDIR /app
 
@@ -29,7 +40,8 @@ COPY --chown=appuser:appuser src ./src
 USER appuser
 
 # Install only locked production dependencies.
-RUN uv sync --locked --no-dev
+RUN uv sync --locked --no-dev \
+    && uv cache clean
 
 # Make the virtual environment's commands available.
 ENV PATH="/app/.venv/bin:$PATH"
