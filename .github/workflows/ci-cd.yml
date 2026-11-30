@@ -111,6 +111,44 @@ jobs:
           PY
           fi
 
+      - name: Inspect embedded Python SBOMs
+        if: always() && steps.scan.outcome != 'skipped'
+        run: |
+          docker run --rm -i --entrypoint python3 \
+            "${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE }}:latest" - <<'PY'
+          import json
+          from pathlib import Path
+
+          package_names = {"msgpack", "setuptools", "urllib3"}
+          roots = [
+              Path("/app"),
+              Path("/usr/local/lib/python3.15/site-packages"),
+          ]
+          found_sbom = False
+
+          for root in roots:
+              if not root.exists():
+                  continue
+              for path in root.rglob("*.json"):
+                  try:
+                      bom = json.loads(path.read_text())
+                  except (OSError, json.JSONDecodeError):
+                      continue
+                  if bom.get("bomFormat") != "CycloneDX":
+                      continue
+
+                  found_sbom = True
+                  matches = [
+                      f"{component.get('name')}=={component.get('version')}"
+                      for component in bom.get("components", [])
+                      if (component.get("name") or "").lower() in package_names
+                  ]
+                  print(f"{path}: {', '.join(matches) if matches else 'no matching packages'}")
+
+          if not found_sbom:
+              print("No embedded CycloneDX SBOMs found in the application Python paths.")
+          PY
+
       - name: Build and push Docker image
         uses: docker/build-push-action@v7
         with:
