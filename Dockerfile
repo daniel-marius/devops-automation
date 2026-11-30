@@ -11,7 +11,7 @@ ENV UV_LINK_MODE=copy
 RUN useradd --create-home appuser
 RUN chown appuser:appuser /app
 
-COPY --chown=appuser:appuser pyproject.toml uv.lock ./
+COPY --chown=appuser:appuser pyproject.toml uv.lock README.md ./
 COPY --chown=appuser:appuser src ./src
 
 USER appuser
