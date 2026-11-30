@@ -74,12 +74,42 @@ jobs:
         with:
           scan-type: image
           image-ref: ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE }}:latest
-          format: table
+          format: json
+          output: trivy-results.json
           exit-code: "1"
           ignore-unfixed: true
           vuln-type: "os,library"
           severity: "CRITICAL,HIGH"
-          skip-files: "**/sboms/*.json"
+
+      - name: Show vulnerable package paths
+        if: always()
+        run: |
+          if [ -f trivy-results.json ]; then
+            python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("trivy-results.json").read_text())
+          for result in report.get("Results", []):
+              for vulnerability in result.get("Vulnerabilities", []):
+                  if vulnerability.get("Severity") not in {"HIGH", "CRITICAL"}:
+                      continue
+                  identifier = vulnerability.get("PkgIdentifier") or {}
+                  package_path = vulnerability.get("PkgPath") or identifier.get("PURL") or "unknown"
+                  print(
+                      "\t".join(
+                          str(value)
+                          for value in (
+                              result.get("Target", "unknown"),
+                              vulnerability.get("VulnerabilityID", "unknown"),
+                              vulnerability.get("PkgName", "unknown"),
+                              vulnerability.get("InstalledVersion", "unknown"),
+                              package_path,
+                          )
+                      )
+                  )
+          PY
+          fi
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v7
