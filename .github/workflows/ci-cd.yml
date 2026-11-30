@@ -10,8 +10,6 @@ permissions:
   contents: read
 
 env:
-  REGISTRY: c8n.io
-  PROJECT: daniel-marius
   IMAGE: devops-automation
 
 jobs:
@@ -47,47 +45,26 @@ jobs:
     runs-on: ubuntu-latest
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    permissions:
-      contents: read
-      id-token: write
+
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
 
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
-      - name: Authenticate with 8gears using GitHub OIDC
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          RESPONSE=$(curl -fsS \
-            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${REGISTRY}")
-
-          TOKEN=$(echo "$RESPONSE" | jq -er '.value')
-
-          printf '%s' "$TOKEN" | docker login \
-            "$REGISTRY" \
-            --username not-relevant \
-            --password-stdin
-
-      - name: Build and Push Image
-        uses: docker/build-push-action@v6
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.PROJECT }}/${{ env.IMAGE }}:latest
-            ${{ env.REGISTRY }}/${{ env.PROJECT }}/${{ env.IMAGE }}:${{ github.sha }}
-
-      - name: Verify Image Push
-        run: |
-          docker pull \
-            "$REGISTRY/$PROJECT/$IMAGE:${GITHUB_SHA}"
-
-      - name: Logout from 8gears
-        if: always()
-        run: docker logout "$REGISTRY"
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE }}:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE }}:${{ github.sha }}
