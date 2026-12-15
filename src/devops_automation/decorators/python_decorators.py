@@ -2,19 +2,25 @@ import inspect
 import logging
 import time
 import tracemalloc
+from collections.abc import Callable
 from functools import wraps
+from typing import Any
 
 from devops_automation.exception_handling.exceptions import RateLimitExceededError
 
 logger = logging.getLogger(__name__)
 
+Decorator = Callable[[Callable[..., Any]], Callable[..., Any]]
 
-def cache_function_with_expiration(expiration_time_seconds):
-    def decorator(func):
+
+def cache_function_with_expiration(expiration_time_seconds: float) -> Decorator:
+    """Cache function results until the configured expiration time."""
+
+    def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
         cache = {}
 
         @wraps(func)
-        def wrapper(*args, **kwargs):
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
             current_time = time.time()
             cache_key = (*args, tuple(sorted(kwargs.items())))
 
@@ -34,17 +40,18 @@ def cache_function_with_expiration(expiration_time_seconds):
             result = func(*args, **kwargs)
             cache[cache_key] = (result, current_time)
             return result
-        
+
         return wrapper
 
     return decorator
 
 
-def cached_result_decorator(func):
+def cached_result_decorator(func: Callable[..., Any]) -> Callable[..., Any]:
+    """Cache function results without an expiration time."""
     cache = {}
 
     @wraps(func)
-    def wrapper(*args, **kwargs):
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
         cache_key = (args, tuple(sorted(kwargs.items())))
         if cache_key in cache:
             logger.info(
@@ -61,40 +68,53 @@ def cached_result_decorator(func):
     return wrapper
 
 
-def check_condition_positive(value):
-    def argument_validator_decorator(func):
+def check_condition_positive(value: Callable[..., bool]) -> Decorator:
+    """Run a function only when the supplied condition is true."""
+
+    def argument_validator_decorator(func: Callable[..., Any]) -> Callable[..., Any]:
         @wraps(func)
-        def wrapper(*args, **kwargs):
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
             if value(*args, **kwargs):
                 return func(*args, **kwargs)
             else:
                 raise ValueError(
                     f"Condition failed for function {func.__name__} with args: {args}, kwargs: {kwargs}"
                 )
+
         return wrapper
-    return argument_validator_decorator 
+
+    return argument_validator_decorator
 
 
-def convert_to_data_type(target_type):
-    def type_converter_decorator(func):
+def convert_to_data_type(target_type: Callable[[Any], Any]) -> Decorator:
+    """Convert a decorated function's return value to the target type."""
+
+    def type_converter_decorator(func: Callable[..., Any]) -> Callable[..., Any]:
         @wraps(func)
-        def wrapper(*args, **kwargs):
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
             result = func(*args, **kwargs)
             return target_type(result)
+
         return wrapper
+
     return type_converter_decorator
 
 
-def enforce_type_checking(func):
+def enforce_type_checking(func: Callable[..., Any]) -> Callable[..., Any]:
+    """Validate argument types against the function signature annotations."""
+
     @wraps(func)
-    def wrapper(*args, **kwargs):
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
         function_signature = inspect.signature(func)
         function_parameters = function_signature.parameters
 
         for i, arg_value in enumerate(args):
             param_name = list(function_parameters.keys())[i]
             param_type = function_parameters[param_name].annotation
-            if not isinstance(arg_value, param_type) and param_type is not inspect.Parameter.empty:
+            if (
+                not isinstance(arg_value, param_type)
+                and param_type is not inspect.Parameter.empty
+            ):
                 raise TypeError(
                     f"Argument '{param_name}' must be of type {param_type.__name__}, "
                     f"but got {type(arg_value).__name__}."
@@ -102,7 +122,10 @@ def enforce_type_checking(func):
 
         for param_name, arg_value in kwargs.items():
             param_type = function_parameters[param_name].annotation
-            if not isinstance(arg_value, param_type) and param_type is not inspect.Parameter.empty:
+            if (
+                not isinstance(arg_value, param_type)
+                and param_type is not inspect.Parameter.empty
+            ):
                 raise TypeError(
                     f"Argument '{param_name}' must be of type {param_type.__name__}, "
                     f"but got {type(arg_value).__name__}."
@@ -113,14 +136,15 @@ def enforce_type_checking(func):
     return wrapper
 
 
-def handle_exceptions_decorator(default_response_msg):
-    def exception_handler(func):
+def handle_exceptions_decorator(default_response_msg: str) -> Decorator:
+    """Return a fallback message when the decorated function raises."""
+
+    def exception_handler(func: Callable[..., Any]) -> Callable[..., Any]:
         @wraps(func)
-        def wrapper(*args, **kwargs):
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
             try:
                 return func(*args, **kwargs)
             except Exception as err:  # noqa: BLE001
-
                 logger.error(
                     "Exception occurred in %s with args: %s, kwargs: %s. Error: %s",
                     func.__name__,
@@ -129,13 +153,17 @@ def handle_exceptions_decorator(default_response_msg):
                     err,
                 )
                 return default_response_msg
+
         return wrapper
+
     return exception_handler
 
 
-def log_decorator(original_function):
+def log_decorator(original_function: Callable[..., Any]) -> Callable[..., Any]:
+    """Log function arguments and the returned value."""
+
     @wraps(original_function)
-    def wrapper(*args, **kwargs):
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
         logger.info(
             "Calling %s with args: %s, kwargs: %s",
             original_function.__name__,
@@ -149,24 +177,26 @@ def log_decorator(original_function):
     return wrapper
 
 
-def measure_execution_time(func):
+def measure_execution_time(func: Callable[..., Any]) -> Callable[..., Any]:
+    """Log the wall-clock execution time of the decorated function."""
+
     @wraps(func)
-    def timed_execution(*args, **kwargs):
+    def timed_execution(*args: Any, **kwargs: Any) -> Any:
         start_time = time.time()
         result = func(*args, **kwargs)
         end_time = time.time()
         execution_time = end_time - start_time
-        logger.info(
-            "Execution time of %s: %.6f seconds", func.__name__, execution_time
-        )
+        logger.info("Execution time of %s: %.6f seconds", func.__name__, execution_time)
         return result
 
     return timed_execution
 
 
-def measure_memory_usage(func):
+def measure_memory_usage(func: Callable[..., Any]) -> Callable[..., Any]:
+    """Log the top memory allocations produced by the decorated function."""
+
     @wraps(func)
-    def wrapper(*args, **kwargs):
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
         tracemalloc.start()
 
         result = func(*args, **kwargs)
@@ -184,21 +214,30 @@ def measure_memory_usage(func):
     return wrapper
 
 
-def my_decorator(func):
+def my_decorator(func: Callable[..., Any]) -> Callable[..., Any]:
+    """Provide a metadata-preserving pass-through decorator."""
+
     @wraps(func)
-    def wrapper(*args, **kwargs):
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
         return func(*args, **kwargs)
 
     return wrapper
 
 
-def rate_limiter(max_allowed_called, reset_period_seconds):
-    def decorate_rate_limited_function(initial_function):
+def rate_limiter(
+    max_allowed_called: int,
+    reset_period_seconds: float,
+) -> Decorator:
+    """Limit calls within a rolling reset period."""
+
+    def decorate_rate_limited_function(
+        initial_function: Callable[..., Any],
+    ) -> Callable[..., Any]:
         calls_count: int = 0
         last_reset_time: float = time.time()
 
         @wraps(initial_function)
-        def wrapper(*args, **kwargs):
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
             nonlocal calls_count, last_reset_time
             current_time = time.time()
 
@@ -218,16 +257,21 @@ def rate_limiter(max_allowed_called, reset_period_seconds):
 
             # Call the original function
             return initial_function(*args, **kwargs)
-        
+
         return wrapper
 
     return decorate_rate_limited_function
 
 
-def retry_on_failure(max_attempts=3, delay=1.0):
-    def decorator(func):
+def retry_on_failure(
+    max_attempts: int = 3,
+    delay: float = 1.0,
+) -> Decorator:
+    """Retry a function until it succeeds or the attempt limit is reached."""
+
+    def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
         @wraps(func)
-        def wrapper(*args, **kwargs):
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
             attempts: int = 0
             while attempts < max_attempts:
                 try:
@@ -254,5 +298,7 @@ def retry_on_failure(max_attempts=3, delay=1.0):
                             kwargs,
                         )
                         raise
+
         return wrapper
+
     return decorator

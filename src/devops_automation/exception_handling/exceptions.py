@@ -1,2 +1,2 @@
 class RateLimitExceededError(Exception):
-    pass
+    """Raised when a decorated function exceeds its configured call limit."""
