@@ -1,9 +1,10 @@
-import time
 import inspect
 import logging
+import time
 import tracemalloc
-
 from functools import wraps
+
+from devops_automation.exception_handling.exceptions import RateLimitExceededError
 
 logger = logging.getLogger(__name__)
 
@@ -118,7 +119,7 @@ def handle_exceptions_decorator(default_response_msg):
         def wrapper(*args, **kwargs):
             try:
                 return func(*args, **kwargs)
-            except Exception as err:
+            except Exception as err:  # noqa: BLE001
 
                 logger.error(
                     "Exception occurred in %s with args: %s, kwargs: %s. Error: %s",
@@ -202,13 +203,13 @@ def rate_limiter(max_allowed_called, reset_period_seconds):
             current_time = time.time()
 
             # If the elapsed time is greater than the reset period, reset the call count
-            if elaspsed_time := current_time - last_reset_time > reset_period_seconds:
+            if current_time - last_reset_time > reset_period_seconds:
                 calls_count = 0
                 last_reset_time = current_time
 
             # Check if the call count has reached the maximum allowed limit
             if calls_count >= max_allowed_called:
-                raise Exception(
+                raise RateLimitExceededError(
                     f"Rate limit exceeded for function {initial_function.__name__}. "
                     f"Max allowed calls: {max_allowed_called} in {reset_period_seconds} seconds."
                 )

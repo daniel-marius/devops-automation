@@ -1,11 +1,11 @@
-import time
 import logging
+import time
 
 import pytest
 
 from devops_automation.decorators.python_decorators import (
-    cached_result_decorator,
     cache_function_with_expiration,
+    cached_result_decorator,
     check_condition_positive,
     convert_to_data_type,
     enforce_type_checking,
@@ -266,9 +266,8 @@ def test_retry_on_failure_raises_after_max_attempts(monkeypatch, caplog) -> None
     with caplog.at_level(
         logging.WARNING,
         logger="devops_automation.decorators.python_decorators",
-    ):
-        with pytest.raises(RuntimeError, match="permanent failure"):
-            always_fails()
+    ), pytest.raises(RuntimeError, match="permanent failure"):
+        always_fails()
 
     assert call_count == 3
     assert delays == [0.5, 0.5]
