@@ -9,10 +9,7 @@ from devops_automation.classes.server import Server
 def main():
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
-    server: Server = Server(
-        name="web-server",
-        ip=IPv4Address("192.168.1.10")
-    )
+    server: Server = Server(name="web-server", ip=IPv4Address("192.168.1.10"))
 
     docker_manager: DockerManager = DockerManager(image="my-app:latest")
 

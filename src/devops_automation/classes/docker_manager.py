@@ -4,7 +4,6 @@ logger = logging.getLogger(__name__)
 
 
 class DockerManager:
-
     def __init__(self, image: str) -> None:
         self.image = image
 

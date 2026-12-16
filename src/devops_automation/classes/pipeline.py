@@ -5,7 +5,6 @@ logger = logging.getLogger(__name__)
 
 
 class Pipeline:
-
     def __init__(self, name: str) -> None:
         self.name = name
         self.steps: list[Callable[[], None]] = []
