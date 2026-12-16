@@ -117,7 +117,4 @@ class LazyPipelineService:
         dicts: Mapping[str, object],
     ) -> dict[str, int]:
         """Return shallow byte sizes for named objects without consuming them."""
-        return {
-            name: sys.getsizeof(value)
-            for name, value in dicts.items()
-        }
+        return {name: sys.getsizeof(value) for name, value in dicts.items()}

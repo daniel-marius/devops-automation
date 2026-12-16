@@ -7,13 +7,9 @@ def test_pipeline_execution() -> None:
 
     executed = []
 
-    pipeline.add_step(
-        lambda: executed.append("build")
-    )
+    pipeline.add_step(lambda: executed.append("build"))
 
-    pipeline.add_step(
-        lambda: executed.append("test")
-    )
+    pipeline.add_step(lambda: executed.append("test"))
 
     pipeline.run()
 

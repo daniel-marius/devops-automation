@@ -72,7 +72,10 @@ def test_check_condition_positive_decorator_raises_value_error() -> None:
     try:
         square(-3)
     except ValueError as e:
-        assert str(e) == "Condition failed for function square with args: (-3,), kwargs: {}"
+        assert (
+            str(e)
+            == "Condition failed for function square with args: (-3,), kwargs: {}"
+        )
     else:
         assert False, "Expected ValueError was not raised"
 
@@ -122,8 +125,7 @@ def test_handle_exceptions_decorator_returns_default_and_logs_error(caplog) -> N
     assert divide.__doc__ == "Divide one number by another."
     # caplog.messages contains the captured log text for assertions.
     assert any(
-        "Exception occurred in divide with args: (10, 0), kwargs: {}"
-        in message
+        "Exception occurred in divide with args: (10, 0), kwargs: {}" in message
         and "division by zero" in message
         for message in caplog.messages
     )
@@ -263,10 +265,13 @@ def test_retry_on_failure_raises_after_max_attempts(monkeypatch, caplog) -> None
         raise RuntimeError("permanent failure")
 
     # Capture WARNING-level retry messages and verify the final logged failure.
-    with caplog.at_level(
-        logging.WARNING,
-        logger="devops_automation.decorators.python_decorators",
-    ), pytest.raises(RuntimeError, match="permanent failure"):
+    with (
+        caplog.at_level(
+            logging.WARNING,
+            logger="devops_automation.decorators.python_decorators",
+        ),
+        pytest.raises(RuntimeError, match="permanent failure"),
+    ):
         always_fails()
 
     assert call_count == 3
