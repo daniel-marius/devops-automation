@@ -13,6 +13,11 @@ logger = logging.getLogger(__name__)
 Decorator = Callable[[Callable[..., Any]], Callable[..., Any]]
 
 
+def _callable_name(func: Callable[..., Any]) -> str:
+    name = getattr(func, "__name__", None)
+    return name if isinstance(name, str) else type(func).__name__
+
+
 def cache_function_with_expiration(expiration_time_seconds: float) -> Decorator:
     """Cache function results until the configured expiration time."""
 
@@ -30,7 +35,7 @@ def cache_function_with_expiration(expiration_time_seconds: float) -> Decorator:
                 if current_time - cached_timestamp < expiration_time_seconds:
                     logger.info(
                         "Returning cached result for %s with args: %s, kwargs: %s",
-                        func.__name__,
+                        _callable_name(func),
                         args,
                         kwargs,
                     )
@@ -56,7 +61,7 @@ def cached_result_decorator(func: Callable[..., Any]) -> Callable[..., Any]:
         if cache_key in cache:
             logger.info(
                 "Returning cached result for %s with args: %s, kwargs: %s",
-                func.__name__,
+                _callable_name(func),
                 args,
                 kwargs,
             )
@@ -78,7 +83,7 @@ def check_condition_positive(value: Callable[..., bool]) -> Decorator:
                 return func(*args, **kwargs)
             else:
                 raise ValueError(
-                    f"Condition failed for function {func.__name__} with args: {args}, kwargs: {kwargs}"
+                    f"Condition failed for function {_callable_name(func)} with args: {args}, kwargs: {kwargs}"
                 )
 
         return wrapper
@@ -147,7 +152,7 @@ def handle_exceptions_decorator(default_response_msg: str) -> Decorator:
             except Exception as err:  # noqa: BLE001
                 logger.error(
                     "Exception occurred in %s with args: %s, kwargs: %s. Error: %s",
-                    func.__name__,
+                    _callable_name(func),
                     args,
                     kwargs,
                     err,
@@ -166,12 +171,12 @@ def log_decorator(original_function: Callable[..., Any]) -> Callable[..., Any]:
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         logger.info(
             "Calling %s with args: %s, kwargs: %s",
-            original_function.__name__,
+            _callable_name(original_function),
             args,
             kwargs,
         )
         result = original_function(*args, **kwargs)
-        logger.info("%s returned: %s", original_function.__name__, result)
+        logger.info("%s returned: %s", _callable_name(original_function), result)
         return result
 
     return wrapper
@@ -186,7 +191,11 @@ def measure_execution_time(func: Callable[..., Any]) -> Callable[..., Any]:
         result = func(*args, **kwargs)
         end_time = time.time()
         execution_time = end_time - start_time
-        logger.info("Execution time of %s: %.6f seconds", func.__name__, execution_time)
+        logger.info(
+            "Execution time of %s: %.6f seconds",
+            _callable_name(func),
+            execution_time,
+        )
         return result
 
     return timed_execution
@@ -204,7 +213,7 @@ def measure_memory_usage(func: Callable[..., Any]) -> Callable[..., Any]:
         snapshot = tracemalloc.take_snapshot()
         top_stats = snapshot.statistics("lineno")
 
-        logger.info("Memory usage of %s:", func.__name__)
+        logger.info("Memory usage of %s:", _callable_name(func))
         for stat in top_stats[:10]:  # Log top 10 memory usage statistics
             logger.info(stat)
 
@@ -249,7 +258,7 @@ def rate_limiter(
             # Check if the call count has reached the maximum allowed limit
             if calls_count >= max_allowed_called:
                 raise RateLimitExceededError(
-                    f"Rate limit exceeded for function {initial_function.__name__}. "
+                    f"Rate limit exceeded for function {_callable_name(initial_function)}. "
                     f"Max allowed calls: {max_allowed_called} in {reset_period_seconds} seconds."
                 )
 
@@ -282,7 +291,7 @@ def retry_on_failure(
                         "Attempt %d/%d failed for %s with args: %s, kwargs: %s. Error: %s",
                         attempts,
                         max_attempts,
-                        func.__name__,
+                        _callable_name(func),
                         args,
                         kwargs,
                         err,
@@ -293,7 +302,7 @@ def retry_on_failure(
                         logger.error(
                             "All %d attempts failed for %s with args: %s, kwargs: %s. Raising exception.",
                             max_attempts,
-                            func.__name__,
+                            _callable_name(func),
                             args,
                             kwargs,
                         )

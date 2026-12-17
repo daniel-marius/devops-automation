@@ -50,5 +50,6 @@ Stop the server with `Ctrl+C`.
 
 ```bash
 uv run ruff check .
+uv run ty check .
 uv run pytest -v
 ```

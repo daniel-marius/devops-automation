@@ -107,20 +107,20 @@ def test_lazy_pipeline_service_delegates_to_pipeline() -> None:
             self.calls.append(("read", file_path))
             return iter(["read"])
 
-    pipeline: PipelineInterface = RecordingPipeline()  # type: ignore
+    pipeline: PipelineInterface = RecordingPipeline()
     service = LazyPipelineService(pipeline)
     logs = [{"message": "test"}]
 
-    assert list(service.extract_from_logs(logs, field="level")) == ["extracted"]  # type: ignore
+    assert list(service.extract_from_logs(logs, field="level")) == ["extracted"]
     assert list(
         service.filter_from_logs(
             logs,
             level="info",
             message_substring="test",
-        )  # type: ignore
+        )
     ) == ["filtered"]
-    assert list(service.read_from_logs("/tmp/logs.txt")) == ["read"]  # type: ignore
-    assert pipeline.calls == [  # type: ignore
+    assert list(service.read_from_logs("/tmp/logs.txt")) == ["read"]
+    assert pipeline.calls == [
         ("extract", logs, "level"),
         ("filter", logs, "info", "test"),
         ("read", "/tmp/logs.txt"),
@@ -136,14 +136,14 @@ def test_lazy_pipeline_service_delegates_to_pipeline() -> None:
     ],
 )
 def test_get_first_n_logs_limits_output(limit, expected) -> None:
-    service = LazyPipelineService(pipeline=LazyPipeline())  # type: ignore
+    service = LazyPipelineService(pipeline=LazyPipeline())
     logs = [{"message": "one"}, {"message": "two"}]
 
     assert list(service.get_first_n_logs(logs, n=limit)) == expected
 
 
 def test_generate_object_size_measures_named_generator_objects() -> None:
-    service = LazyPipelineService(pipeline=LazyPipeline())  # type: ignore
+    service = LazyPipelineService(pipeline=LazyPipeline())
     logs_gen = (log for log in ["one", "two"])
     extract_gen = (message for message in ["started"])
 
