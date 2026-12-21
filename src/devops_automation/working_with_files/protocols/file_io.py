@@ -10,7 +10,7 @@ def read_text_file(path: Path, extension: FileExtensionEnum) -> str:
 
     Raises ``FileNotFoundError`` with the input path when the file is absent.
     """
-    _validate_extension(path, extension)
+    _validate_extension(path=path, extension=extension)
     try:
         with path.open(mode="r", encoding="utf-8", newline="") as file:
             return file.read()
@@ -27,7 +27,7 @@ def write_text_file(
 
     Raises ``FileNotFoundError`` with the missing parent directory.
     """
-    _validate_extension(path, extension)
+    _validate_extension(path=path, extension=extension)
     try:
         with path.open(mode="w", encoding="utf-8", newline="") as file:
             file.write(content)

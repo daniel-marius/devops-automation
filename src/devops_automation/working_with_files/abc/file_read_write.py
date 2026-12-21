@@ -30,7 +30,7 @@ class FileReadWrite[ParsedT, WritableT](ABC):
 
         Raises ``FileNotFoundError`` when the parent directory is missing.
         """
-        self._validate_extension(path)
+        self._validate_extension(path=path)
         content = self.serialize(data)
         try:
             with path.open(mode="w", encoding="utf-8", newline="") as file:
@@ -46,13 +46,13 @@ class FileReadWrite[ParsedT, WritableT](ABC):
 
         Raises ``FileNotFoundError`` when the input file is absent.
         """
-        self._validate_extension(path)
+        self._validate_extension(path=path)
         try:
             with path.open(mode="r", encoding="utf-8", newline="") as file:
                 content = file.read()
         except FileNotFoundError as error:
             raise FileNotFoundError(f"Input file not found: '{path}'") from error
-        return self.parse(content)
+        return self.parse(content=content)
 
     def _validate_extension(self, path: Path) -> None:
         """Raise an error if ``path`` does not match this format's suffix."""

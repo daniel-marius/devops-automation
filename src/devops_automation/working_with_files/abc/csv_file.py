@@ -20,20 +20,22 @@ class ServerCsvFile(FileReadWrite[list[Server], Sequence[Server]]):
 
     def parse(self, content: str) -> list[Server]:
         """Parse CSV text into validated server models."""
-        reader = csv.DictReader(io.StringIO(content, newline=""))
-        return [self._server_from_raw(row) for row in reader]
+        reader = csv.DictReader(io.StringIO(initial_value=content, newline=""))
+        return [self._server_from_raw(raw=row) for row in reader]
 
     def serialize(self, data: Sequence[Server]) -> str:
         """Serialize server models into CSV text."""
-        rows = [self._server_to_raw(server) for server in data]
+        rows: list[dict[str, str]] = [
+            self._server_to_raw(server=server) for server in data
+        ]
         # Preserve the first-seen column order while removing duplicate names.
-        fieldnames = list(dict.fromkeys(key for row in rows for key in row))
+        fieldnames: list[str] = list(dict.fromkeys(key for row in rows for key in row))
 
         output = io.StringIO(newline="")
-        writer = csv.DictWriter(output, fieldnames=fieldnames)
+        writer = csv.DictWriter(f=output, fieldnames=fieldnames)
         if fieldnames:
             writer.writeheader()
-            writer.writerows(rows)
+            writer.writerows(rowdicts=rows)
         return output.getvalue()
 
     @classmethod

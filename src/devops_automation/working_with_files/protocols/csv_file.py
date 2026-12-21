@@ -18,7 +18,7 @@ class ServerCsvFileReader:
 
     def read(self, path: Path) -> str:
         """Read a CSV file after validating its suffix."""
-        return read_text_file(path, CSV_EXTENSION)
+        return read_text_file(path=path, extension=CSV_EXTENSION)
 
 
 class ServerCsvFileParser:
@@ -29,7 +29,7 @@ class ServerCsvFileParser:
 
     def parse(self, raw: str) -> list[Server]:
         """Validate raw CSV rows as server models."""
-        return self._codec.parse(raw)
+        return self._codec.parse(content=raw)
 
 
 class ServerCsvFileSerializer:
@@ -40,7 +40,7 @@ class ServerCsvFileSerializer:
 
     def serialize(self, model: list[Server]) -> str:
         """Serialize server models as CSV text."""
-        return self._codec.serialize(model)
+        return self._codec.serialize(data=model)
 
 
 class ServerCsvFileWriter:
@@ -48,4 +48,4 @@ class ServerCsvFileWriter:
 
     def write(self, path: Path, output: str) -> None:
         """Write CSV text after validating the destination suffix."""
-        write_text_file(path, output, CSV_EXTENSION)
+        write_text_file(path=path, content=output, extension=CSV_EXTENSION)
