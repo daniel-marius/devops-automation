@@ -26,16 +26,33 @@ class FileReadWrite[ParsedT, WritableT](ABC):
         ...
 
     def write(self, path: Path, data: WritableT) -> None:
-        """Serialize ``data`` and write UTF-8 text to ``path``."""
+        """Serialize ``data`` and write UTF-8 text to ``path``.
+
+        Raises ``FileNotFoundError`` when the parent directory is missing.
+        """
         self._validate_extension(path)
-        with path.open(mode="w", encoding="utf-8", newline="") as file:
-            file.write(self.serialize(data))
+        content = self.serialize(data)
+        try:
+            with path.open(mode="w", encoding="utf-8", newline="") as file:
+                file.write(content)
+        except FileNotFoundError as error:
+            raise FileNotFoundError(
+                f"Cannot write '{path}': parent directory "
+                f"'{path.parent}' does not exist"
+            ) from error
 
     def read(self, path: Path) -> ParsedT:
-        """Read UTF-8 text from ``path`` and parse it."""
+        """Read UTF-8 text from ``path`` and parse it.
+
+        Raises ``FileNotFoundError`` when the input file is absent.
+        """
         self._validate_extension(path)
-        with path.open(mode="r", encoding="utf-8", newline="") as file:
-            return self.parse(file.read())
+        try:
+            with path.open(mode="r", encoding="utf-8", newline="") as file:
+                content = file.read()
+        except FileNotFoundError as error:
+            raise FileNotFoundError(f"Input file not found: '{path}'") from error
+        return self.parse(content)
 
     def _validate_extension(self, path: Path) -> None:
         """Raise an error if ``path`` does not match this format's suffix."""
