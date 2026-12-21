@@ -6,7 +6,7 @@ import logging.config
 from collections.abc import Callable
 from typing import Final
 
-CONFIG: Final[str] = '''
+CONFIG: Final[str] = """
 {
     "version": 1,
     "disable_existing_loggers": false,
@@ -51,7 +51,7 @@ CONFIG: Final[str] = '''
         ]
     }
 }
-'''
+"""
 
 
 def filter_maker(level: str) -> Callable[[logging.LogRecord], bool]:

@@ -32,7 +32,9 @@ def test_exception_hierarchy_and_custom_exception_messages() -> None:
     assert config_error.invalid_value == "invalid"
     assert str(config_error) == "Config is invalid for key 'port': received 'invalid'"
 
-    invalid_environment = InvalidEnvironmentError("development", ["staging", "production"])
+    invalid_environment = InvalidEnvironmentError(
+        "development", ["staging", "production"]
+    )
     assert invalid_environment.environment_name == "development"
     assert invalid_environment.allowed_environments == ["staging", "production"]
     assert str(invalid_environment) == (
@@ -51,10 +53,13 @@ def test_exception_hierarchy_and_custom_exception_messages() -> None:
 def test_file_not_found_error_logs_and_reraises(tmp_path, caplog) -> None:
     missing_file = tmp_path / "missing.txt"
 
-    with caplog.at_level(
-        logging.ERROR,
-        logger="devops_automation.exception_handling.built_in_exceptions",
-    ), pytest.raises(FileNotFoundError):
+    with (
+        caplog.at_level(
+            logging.ERROR,
+            logger="devops_automation.exception_handling.built_in_exceptions",
+        ),
+        pytest.raises(FileNotFoundError),
+    ):
         file_not_found_error(str(missing_file))
 
     assert f"File not found: {missing_file}" in caplog.messages
@@ -67,10 +72,13 @@ def test_file_not_found_error_handles_permission_error(monkeypatch, caplog) -> N
 
     monkeypatch.setattr(builtins, "open", raise_permission_error)
 
-    with caplog.at_level(
-        logging.ERROR,
-        logger="devops_automation.exception_handling.built_in_exceptions",
-    ), pytest.raises(PermissionError):
+    with (
+        caplog.at_level(
+            logging.ERROR,
+            logger="devops_automation.exception_handling.built_in_exceptions",
+        ),
+        pytest.raises(PermissionError),
+    ):
         file_not_found_error("protected.txt")
 
     assert "Permission denied: protected.txt" in caplog.messages
@@ -83,10 +91,13 @@ def test_file_not_found_error_handles_other_os_error(monkeypatch, caplog) -> Non
 
     monkeypatch.setattr(builtins, "open", raise_os_error)
 
-    with caplog.at_level(
-        logging.ERROR,
-        logger="devops_automation.exception_handling.built_in_exceptions",
-    ), pytest.raises(OSError, match="device unavailable"):
+    with (
+        caplog.at_level(
+            logging.ERROR,
+            logger="devops_automation.exception_handling.built_in_exceptions",
+        ),
+        pytest.raises(OSError, match="device unavailable"),
+    ):
         file_not_found_error("device.txt")
 
     assert (

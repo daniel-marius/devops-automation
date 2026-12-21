@@ -67,10 +67,7 @@ def _format_structured_data(data: object) -> str:
         for name, value in parameters.items():
             # RFC 5424 requires backslash, quote, and closing bracket escaping.
             escaped_value = (
-                str(value)
-                .replace("\\", "\\\\")
-                .replace('"', '\\"')
-                .replace("]", "\\]")
+                str(value).replace("\\", "\\\\").replace('"', '\\"').replace("]", "\\]")
             )
             serialized_parameters.append(f' {name}="{escaped_value}"')
         elements.append(f"[{sd_id}{''.join(serialized_parameters)}]")

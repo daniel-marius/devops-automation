@@ -38,7 +38,7 @@ Start the development server from the project root:
 uv run uvicorn devops_automation.api:app --reload
 ```
 
-The service is available at <http://127.0.0.1:8000>. Useful endpoints:
+The service is available at [http://127.0.0.1:8000](http://127.0.0.1:8000). Useful endpoints:
 
 - `GET /` — service message
 - `GET /health` — health status
@@ -58,6 +58,60 @@ The `src/devops_automation/exception_handling/` package contains examples for:
 
 These modules demonstrate exception-handling patterns and intentionally use
 simulated deployment behavior; they do not perform real deployments.
+
+## Working with CSV, JSON, and YAML files
+
+The `devops_automation.working_with_files` package demonstrates two approaches
+for reading and writing files containing Pydantic `Server` models. Both
+approaches validate file extensions and use the same model for parsed records.
+
+### ABC-based file classes
+
+The classes in `working_with_files/abc/` extend
+`FileReadWrite[ParsedT, WritableT]`. A format-specific subclass implements
+`file_extension`, `parse()`, and `serialize()`. The abstract base provides
+shared UTF-8 `read()` and `write()` methods, including extension validation.
+For example, `ServerCsvFile`, `ServerJsonFile`, and `ServerYamlFile` can read
+validated `Server` records and write them back in their respective formats.
+
+This approach is useful when implementations share behavior and should be
+required to provide a common set of methods. The trade-off is inheritance:
+subclasses are coupled to the base class and its shared I/O behavior.
+
+Run the ABC-based CSV-to-YAML example from the project root:
+
+```bash
+uv run python -m devops_automation.working_with_files.abc.main
+```
+
+It reads the packaged `servers.csv` sample and writes `servers_abc.yaml`
+alongside it.
+
+### Protocol-based data pipeline
+
+The classes in `working_with_files/protocols/` split processing into four
+stages: a reader loads raw text, a parser validates it into `Server` models, a
+serializer converts those models to an output format, and a writer saves the
+result. `DataPipeline` coordinates these stages, and `Container` registers and
+resolves their providers.
+
+The example converts the packaged CSV sample to YAML. Run it from the project
+root:
+
+```bash
+uv run python -m devops_automation.working_with_files.protocols.main
+```
+
+The output is written to `servers.yaml` in the same directory.
+
+Protocols allow implementations to satisfy an interface without inheriting
+from a shared base. This makes stages easier to replace, compose, and fake in
+tests, and supports conversions between formats. The trade-offs are that
+protocols do not provide shared implementation or enforce conformance at
+runtime; the pipeline also requires more stage classes and container wiring.
+Use the ABC approach when shared file behavior and runtime abstract-class
+enforcement are the priority. Use protocols when independent, interchangeable
+pipeline stages are more important.
 
 ## RFC 5424 syslog logging
 

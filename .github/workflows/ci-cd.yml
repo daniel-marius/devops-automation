@@ -38,11 +38,14 @@ jobs:
       - name: Run lint
         run: uv run ruff check .
 
-      - name: Run type check
+      - name: Run format
+        run: uv run ruff format .
+
+      - name: Run type
         run: uv run ty check .
 
       - name: Run tests
-        run: uv run pytest -v
+        run: uv run pytest -v .
 
   build-and-push:
     name: Build and Push Container
