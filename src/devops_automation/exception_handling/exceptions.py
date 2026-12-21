@@ -51,7 +51,9 @@ class PackageInstallationError(DeploymentError):
     def __init__(self, package_name: str, host_name: str) -> None:
         self.package_name = package_name
         self.host_name = host_name
-        full_message = f"Failed to install package '{package_name}' on host '{host_name}'"
+        full_message = (
+            f"Failed to install package '{package_name}' on host '{host_name}'"
+        )
         super().__init__(full_message)
 
 

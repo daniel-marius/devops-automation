@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from devops_automation.working_with_files.models import Server, StatusEnum
+from devops_automation.working_with_files.protocols import main as protocol_main
 from devops_automation.working_with_files.protocols.container import Container
 from devops_automation.working_with_files.protocols.main import (
     create_container,
@@ -53,3 +54,16 @@ def test_registered_pipeline_converts_csv_servers_to_yaml(
     assert YamlFileParser().parse(YamlFileReader().read(output_path)) == [
         expected_server
     ]
+
+
+def test_module_main_reads_packaged_input_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    output_path = tmp_path / "servers.yaml"
+    monkeypatch.setattr(protocol_main, "OUTPUT_PATH", output_path)
+
+    protocol_main.main()
+
+    assert output_path.is_file()
+    assert YamlFileParser().parse(YamlFileReader().read(output_path))

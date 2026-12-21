@@ -25,7 +25,7 @@ def test_server_csv_file_parses_and_serializes_models() -> None:
     server_file = ServerCsvFile()
     content = (
         "hostname,ip_address,tags,role,status\r\n"
-        "web-01,192.0.2.10,\"web, test\",frontend,active\r\n"
+        'web-01,192.0.2.10,"web, test",frontend,active\r\n'
     )
     expected = Server(
         hostname="web-01",

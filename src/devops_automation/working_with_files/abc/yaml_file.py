@@ -13,6 +13,7 @@ class ServerYamlFile(FileReadWrite[list[Server], Sequence[Server]]):
 
     @property
     def file_extension(self) -> FileExtensionEnum:
+        """Return the YAML suffix."""
         return FileExtensionEnum.YAML
 
     def parse(self, content: str) -> list[Server]:

@@ -15,6 +15,7 @@ class ServerCsvFile(FileReadWrite[list[Server], Sequence[Server]]):
 
     @property
     def file_extension(self) -> FileExtensionEnum:
+        """Return the CSV suffix."""
         return FileExtensionEnum.CSV
 
     def parse(self, content: str) -> list[Server]:
@@ -37,20 +38,22 @@ class ServerCsvFile(FileReadWrite[list[Server], Sequence[Server]]):
 
     @classmethod
     def _server_from_raw(cls, raw: Mapping[str, str]) -> Server:
+        """Validate one CSV row and map its comma-separated tags."""
         tag_values = [value.strip() for value in raw["tags"].split(",")]
         tags = dict(zip(cls._tag_headers, tag_values, strict=False))
         return Server.model_validate(
             {
-            "hostname": raw["hostname"],
-            "ip_address": raw["ip_address"],
-            "tags": tags,
-            "role": raw["role"],
-            "status": raw["status"],
+                "hostname": raw["hostname"],
+                "ip_address": raw["ip_address"],
+                "tags": tags,
+                "role": raw["role"],
+                "status": raw["status"],
             }
         )
 
     @staticmethod
     def _server_to_raw(server: Server) -> dict[str, str]:
+        """Convert a server model to CSV-compatible string values."""
         return {
             "hostname": server.hostname,
             "ip_address": str(server.ip_address),

@@ -12,6 +12,7 @@ class ServerJsonFile(FileReadWrite[list[Server], Sequence[Server]]):
 
     @property
     def file_extension(self) -> FileExtensionEnum:
+        """Return the JSON suffix."""
         return FileExtensionEnum.JSON
 
     def parse(self, content: str) -> list[Server]:

@@ -24,8 +24,9 @@ from devops_automation.working_with_files.protocols.yaml_file import (
     YamlFileWriter,
 )
 
-INPUT_PATH = Path("servers.csv")
-OUTPUT_PATH = Path("servers.yaml")
+DATA_DIRECTORY = Path(__file__).resolve().parent.parent
+INPUT_PATH = DATA_DIRECTORY / "servers.csv"
+OUTPUT_PATH = DATA_DIRECTORY / "servers_protocols.yaml"
 
 
 def create_container() -> Container:
@@ -46,9 +47,9 @@ def create_container() -> Container:
     return container
 
 
-def create_csv_to_yaml_pipeline(container: Container) -> DataPipeline[
-    str, list[Server], str
-]:
+def create_csv_to_yaml_pipeline(
+    container: Container,
+) -> DataPipeline[str, list[Server], str]:
     """Compose the registered CSV input and YAML output stages."""
     return DataPipeline(
         reader=container.resolve("csv_reader"),
@@ -59,6 +60,7 @@ def create_csv_to_yaml_pipeline(container: Container) -> DataPipeline[
 
 
 def main() -> None:
+    """Run the registered CSV-to-YAML pipeline."""
     pipeline = create_csv_to_yaml_pipeline(create_container())
     pipeline.run(INPUT_PATH, OUTPUT_PATH)
 

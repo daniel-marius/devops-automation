@@ -38,6 +38,7 @@ class FileReadWrite[ParsedT, WritableT](ABC):
             return self.parse(file.read())
 
     def _validate_extension(self, path: Path) -> None:
+        """Raise an error if ``path`` does not match this format's suffix."""
         if path.suffix.lower() != self.file_extension.value:
             raise ValueError(
                 f"{type(self).__name__} requires a "

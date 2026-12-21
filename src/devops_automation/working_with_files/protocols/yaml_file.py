@@ -17,6 +17,7 @@ class YamlFileReader:
     """Read raw YAML text from a path."""
 
     def read(self, path: Path) -> str:
+        """Read a YAML file after validating its suffix."""
         return read_text_file(path, YAML_EXTENSION)
 
 
@@ -27,6 +28,7 @@ class YamlFileParser:
         self._codec = ServerYamlFile()
 
     def parse(self, raw: str) -> list[Server]:
+        """Validate raw YAML records as server models."""
         return self._codec.parse(raw)
 
 
@@ -37,6 +39,7 @@ class YamlFileSerializer:
         self._codec = ServerYamlFile()
 
     def serialize(self, model: list[Server]) -> str:
+        """Serialize server models as YAML text."""
         return self._codec.serialize(model)
 
 
@@ -44,4 +47,5 @@ class YamlFileWriter:
     """Write serialized YAML text to a path."""
 
     def write(self, path: Path, output: str) -> None:
+        """Write YAML text after validating the destination suffix."""
         write_text_file(path, output, YAML_EXTENSION)

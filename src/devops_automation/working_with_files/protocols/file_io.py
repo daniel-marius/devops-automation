@@ -25,6 +25,4 @@ def write_text_file(
 
 def _validate_extension(path: Path, extension: FileExtensionEnum) -> None:
     if path.suffix.lower() != extension.value:
-        raise ValueError(
-            f"Expected a '{extension.value}' file, got '{path.name}'"
-        )
+        raise ValueError(f"Expected a '{extension.value}' file, got '{path.name}'")
