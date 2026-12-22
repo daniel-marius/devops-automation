@@ -148,6 +148,38 @@ The handler adds the syslog priority and RFC 5424 header, escapes reserved
 characters in structured-data parameter values, and omits the legacy NUL
 terminator.
 
+## Regular-expression examples
+
+The `devops_automation.regex.regex` module demonstrates common Python
+`re` operations, including:
+
+- search and match behavior
+- metacharacters, character classes, anchors, and quantifiers
+- greedy and non-greedy matching
+- numbered and named capturing groups
+- non-capturing groups and back-references
+- `findall()`, `finditer()`, `split()`, and `sub()`
+
+The examples use the standard logging module instead of writing directly to
+standard output. Configure logging before calling a demonstration function:
+
+```python
+import logging
+
+from devops_automation.regex.regex import capturing_groups
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+capturing_groups()
+```
+
+The module's example functions are educational and do not perform file or
+network I/O. Unit tests verify representative logged results in
+`tests/unit/regex/test_regex.py`:
+
+```bash
+uv run pytest -v tests/unit/regex/test_regex.py
+```
+
 ## Quality checks
 
 ```bash
