@@ -37,6 +37,7 @@ def test_data_pipeline_creates_copies_and_removes_directories(
     )
 
     with caplog.at_level(logging.INFO, logger=LOGGER_NAME):
+        # The pipeline logs the directories before and after it removes them.
         pipeline.run(src_path=source, dst_path=destination)
 
     assert not source.exists()

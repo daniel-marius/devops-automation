@@ -79,6 +79,7 @@ def test_copy_directory_copies_contents_and_preserves_source(
     (source / "nested" / "nested.txt").write_text("nested")
     destination = tmp_path / "destination"
 
+    # Copy nested content while leaving the source tree unchanged.
     CopyDirectory().copy_directory(source, destination)
 
     assert (destination / "top-level.txt").read_text() == "source"
@@ -95,6 +96,7 @@ def test_copy_directory_replaces_existing_destination(tmp_path: Path) -> None:
     destination.mkdir()
     (destination / "stale.txt").write_text("stale")
 
+    # Replacing a destination should remove files that were not in the source.
     CopyDirectory().copy_directory(source, destination)
 
     assert (destination / "current.txt").read_text() == "current"
@@ -107,16 +109,19 @@ def test_list_directories_returns_only_direct_subdirectories(tmp_path: Path) -> 
     (tmp_path / "file.txt").write_text("not a directory")
     (nested_directory / "child").mkdir()
 
+    # Listing is non-recursive and should exclude ordinary files.
     result = ListDirectories().list_directories(tmp_path)
 
     assert result == [str(nested_directory)]
 
 
 def test_list_directories_returns_empty_for_empty_directory(tmp_path: Path) -> None:
+    # An existing directory with no subdirectories has an empty listing.
     assert ListDirectories().list_directories(tmp_path) == []
 
 
 def test_list_directories_returns_empty_for_missing_path(tmp_path: Path) -> None:
     missing_directory = tmp_path / "missing"
 
+    # A missing path is treated as an empty result by this helper.
     assert ListDirectories().list_directories(missing_directory) == []

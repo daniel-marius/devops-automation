@@ -13,6 +13,7 @@ def test_create_directory_is_idempotent(tmp_path: Path) -> None:
     directory = tmp_path / "created"
     os_directories = OsDirectories()
 
+    # Creating the same directory twice should remain safe.
     os_directories.create_ch_dir(directory)
     os_directories.create_ch_dir(directory)
 
@@ -28,6 +29,7 @@ def test_change_directory_changes_the_process_working_directory(
     target = tmp_path / "target"
     target.mkdir()
 
+    # CHANGE updates the process cwd; monkeypatch restores it during teardown.
     OsDirectories().create_ch_dir(target, Action.CHANGE)
 
     assert Path.cwd() == target
@@ -39,6 +41,7 @@ def test_rename_and_delete_file_actions(tmp_path: Path) -> None:
     renamed = tmp_path / "rename.txt"
     os_directories = OsDirectories()
 
+    # RENAME uses the default target name, then DELETE removes the renamed file.
     os_directories.rename_delete_files(original, Action.RENAME)
 
     assert not original.exists()
@@ -61,6 +64,7 @@ def test_traverse_logs_nested_files_in_both_modes(
     nested_file.write_text("nested")
     os_directories = OsDirectories()
 
+    # Default traversal includes directories and recursively logs their files.
     with caplog.at_level(logging.INFO, logger=LOGGER_NAME):
         os_directories.traverse(tmp_path)
 
@@ -69,6 +73,7 @@ def test_traverse_logs_nested_files_in_both_modes(
     assert str(nested_file) in caplog.messages
 
     caplog.clear()
+    # tr_all uses os.walk and logs file names from every depth.
     with caplog.at_level(logging.INFO, logger=LOGGER_NAME):
         os_directories.traverse(tmp_path, tr_all=True)
 

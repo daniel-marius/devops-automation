@@ -17,6 +17,7 @@ def test_environment_demo_logs_inherited_and_child_values(
 ) -> None:
     monkeypatch.setenv(VARIABLE_NAME, "from-dotenv")
 
+    # Verify both the temporary override and restoration of the original value.
     with caplog.at_level(logging.INFO, logger=LOGGER_NAME):
         demonstrate_environment_variables()
 
@@ -33,6 +34,7 @@ def test_environment_demo_restores_missing_variable(
 ) -> None:
     monkeypatch.delenv(VARIABLE_NAME, raising=False)
 
+    # Restoration should leave the variable absent when it was absent initially.
     with caplog.at_level(logging.INFO, logger=LOGGER_NAME):
         demonstrate_environment_variables()
 
