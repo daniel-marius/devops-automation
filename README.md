@@ -46,6 +46,37 @@ The service is available at [http://127.0.0.1:8000](http://127.0.0.1:8000). Usef
 
 Stop the server with `Ctrl+C`.
 
+## Environment-variable examples
+
+The `devops_automation.interaction_with_os.environment_vars` example reads
+`MY_CUSTOM_VAR`, changes it for the current process, runs a child Python
+process, and restores the original value.
+
+The project includes a local `.env` template as the convention for this example:
+
+```dotenv
+MY_CUSTOM_VAR=python-devops-automation
+```
+
+Tell `uv` which environment file to use and run the script:
+
+```bash
+export UV_ENV_FILE=.env
+uv run python -m devops_automation.interaction_with_os.environment_vars
+```
+
+`UV_ENV_FILE` is read by `uv`; it does not import variables into an existing
+Python process. Using `uv run` applies `.env` to the command and child
+processes. If the variable is already exported in your shell, `.env` can also
+be loaded with `uv` without the export:
+
+```bash
+uv run --env-file .env python -m devops_automation.interaction_with_os.environment_vars
+```
+
+Both forms are demonstrations; keep real credentials outside version control.
+Copy `.env.example` to `.env` and add local secrets only to `.env`.
+
 ## Exception-handling examples
 
 The `src/devops_automation/exception_handling/` package contains examples for:
