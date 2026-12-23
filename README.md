@@ -77,6 +77,36 @@ uv run --env-file .env python -m devops_automation.interaction_with_os.environme
 Both forms are demonstrations; keep real credentials outside version control.
 Copy `.env.example` to `.env` and add local secrets only to `.env`.
 
+## Find or free a TCP port
+
+The `devops_automation.interaction_with_os.subprocesses` example uses `lsof` to
+find processes listening on a TCP port. It requires `lsof` to be installed and
+available on `PATH`.
+
+Run it from the project root with a port number. By default, it only reports
+the listener processes and does not send signals:
+
+```bash
+uv run python -m devops_automation.interaction_with_os.subprocesses 8000
+```
+
+To request graceful termination, pass `--yes`. Add `--force` to escalate to
+`SIGKILL` for processes that remain after the five-second graceful shutdown
+timeout:
+
+```bash
+uv run python -m devops_automation.interaction_with_os.subprocesses 8000 --yes
+uv run python -m devops_automation.interaction_with_os.subprocesses 8000 --yes --force
+```
+
+Terminating a listener can interrupt a running service. Review the reported
+processes and ensure you are authorized to stop them before using `--yes`.
+The subprocess behavior is covered by unit tests:
+
+```bash
+uv run pytest -v tests/unit/interaction_with_os/test_subprocesses.py
+```
+
 ## Exception-handling examples
 
 The `src/devops_automation/exception_handling/` package contains examples for:
