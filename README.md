@@ -209,6 +209,52 @@ The handler adds the syslog priority and RFC 5424 header, escapes reserved
 characters in structured-data parameter values, and omits the legacy NUL
 terminator.
 
+## Function testing and mocking examples
+
+The `devops_automation.functions.functions` module contains small, isolated
+examples for text processing, URL status lookup, filesystem checks, subprocess
+execution, and HTTP requests. The unit tests demonstrate pytest assertions,
+fixtures, parametrization, markers, and several mocking approaches.
+
+The `pytest-mock` plugin provides `MockerFixture`, which creates mocks and
+cleans up their patches after each test. Advanced examples use:
+
+- ordered `side_effect` values for successive calls
+- URL-keyed fake responses for multi-request functions
+- `CalledProcessError` and `RequestException` error simulation
+- `MagicMock` for context-manager protocols such as `open()`
+- call counts and `call_args_list` for verifying invocation order
+
+For example, a mocked HTTP lookup can provide one response for each URL:
+
+```python
+def fake_get(url: str) -> MagicMock:
+    return fake_responses[url]
+
+
+mocker.patch(
+    "devops_automation.functions.functions.requests.get",
+    side_effect=fake_get,
+)
+```
+
+Use `MagicMock` rather than `Mock` when code relies on context-manager methods
+such as `__enter__` and `__exit__`; a basic `Mock` does not provide those
+special methods.
+
+Run the function testing examples:
+
+```bash
+uv run pytest -v tests/unit/functions
+```
+
+Run a focused mocking subset:
+
+```bash
+uv run pytest -v tests/unit/functions/test_mocking_fundamentals.py
+uv run pytest -v tests/unit/functions/test_mocking_advanced.py
+```
+
 ## Regular-expression examples
 
 The `devops_automation.regex.regex` module demonstrates common Python
@@ -245,6 +291,7 @@ uv run pytest -v tests/unit/regex/test_regex.py
 
 ```bash
 uv run ruff check .
+uv run ruff format .
 uv run ty check .
 uv run pytest -v
 ```
