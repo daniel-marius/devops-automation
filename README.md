@@ -56,6 +56,49 @@ The checker is also registered as a direct project command:
 uv run check-urls https://www.google.com --timeout 10 -v
 ```
 
+## DNS analyzer
+
+The `devops_automation.dns_analyzer.models.Domain` Pydantic model validates and
+normalizes a DNS domain name. It strips surrounding whitespace, lowercases the
+name, removes a single trailing root dot for storage, and validates label syntax
+and length. Invalid values raise Pydantic `ValidationError`.
+
+`Domain` also exposes computed properties:
+
+- `labels` — domain labels with the trailing dot removed
+- `tld` — the final label
+- `is_fqdn` — `True` when the name contains at least two labels
+
+```python
+from devops_automation.dns_analyzer.models import Domain
+
+domain = Domain(name="  API.Example.COM.  ")
+
+assert domain.name == "api.example.com"
+assert domain.labels == ["api", "example", "com"]
+assert domain.tld == "com"
+assert domain.is_fqdn is True
+```
+
+The analyzer demonstrates concurrent DNS resolution and CSV reporting:
+
+- `DnsResolver.resolve_dns()` calls `socket.getaddrinfo()`, deduplicates and
+  sorts returned IPv4 addresses, measures elapsed milliseconds, and returns a
+  `DnsResolverResponse`
+- `DnsAnalyzer.analyze_dns()` uses a thread pool to resolve domains in parallel
+  and writes a timestamped CSV report
+- `DataPipeline` connects the analyzer and resolver through protocol interfaces
+
+Run the default domain list from the project root:
+
+```bash
+uv run python -m devops_automation.dns_analyzer.main
+```
+
+The report is written in UTF-8 with a BOM and includes `domain_name`, `status`,
+`time_ms`, and `ipv4_addresses` columns. Each report filename follows
+`dns_report_YYYYMMDD_HHMMSS.csv`.
+
 ## Environment-variable examples
 
 The `devops_automation.interaction_with_os.environment_vars` example reads
