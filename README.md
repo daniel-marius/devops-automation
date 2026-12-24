@@ -19,17 +19,6 @@ From the project root, install the project and its development dependencies:
 uv sync --locked --all-groups
 ```
 
-## Run the pipeline example
-
-Run the configured project command:
-
-```bash
-uv run devops-automation
-```
-
-The entry point configures `INFO`-level logging, so the pipeline messages appear
-in the terminal.
-
 ## Run the API
 
 Start the development server from the project root:
@@ -45,6 +34,27 @@ The service is available at [http://127.0.0.1:8000](http://127.0.0.1:8000). Usef
 - `/docs` — interactive API documentation
 
 Stop the server with `Ctrl+C`.
+
+## HTTP URL checker
+
+The HTTP URL checker accepts one or more URLs and reports the status of each
+request. Use `--timeout` for the per-request timeout and `-v` for debug output:
+
+```bash
+uv run python -m devops_automation.http_checker.cli \
+  https://www.google.com --timeout 10 -v
+```
+
+The CLI uses Click to collect positional URLs, validate `--timeout` as an
+integer, and enable DEBUG logging with `-v`/`--verbose`. It delegates the
+network requests to `check_urls()` and prints each URL's status as a result.
+No URLs produces a usage hint and exits successfully.
+
+The checker is also registered as a direct project command:
+
+```bash
+uv run check-urls https://www.google.com --timeout 10 -v
+```
 
 ## Environment-variable examples
 
