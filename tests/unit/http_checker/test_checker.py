@@ -1,8 +1,26 @@
+import socket
+
 import pytest
 import requests
 from pytest_mock import MockerFixture
 
 from devops_automation.http_checker.checker import check_urls
+
+
+@pytest.fixture(autouse=True)
+def public_dns(mocker: MockerFixture) -> None:
+    mocker.patch(
+        "devops_automation.http_checker.checker.socket.getaddrinfo",
+        return_value=[
+            (
+                socket.AF_INET,
+                socket.SOCK_STREAM,
+                socket.IPPROTO_TCP,
+                "",
+                ("93.184.216.34", 443),
+            )
+        ],
+    )
 
 
 def test_check_urls_success(mocker: MockerFixture) -> None:
@@ -20,7 +38,11 @@ def test_check_urls_success(mocker: MockerFixture) -> None:
     results = check_urls(urls=urls)
 
     # requests.get is synchronous, so assert the normal call rather than await it.
-    mock_requests_get.assert_called_once_with(url=urls[0], timeout=5)
+    mock_requests_get.assert_called_once_with(
+        url=urls[0],
+        timeout=5,
+        allow_redirects=False,
+    )
     assert results[urls[0]] == "200 OK"
 
 
@@ -38,7 +60,11 @@ def test_check_urls_client_error(mocker: MockerFixture) -> None:
     urls = ["https://www.example.com/nonexistent"]
     results = check_urls(urls)
 
-    mock_requests_get.assert_called_once_with(url=urls[0], timeout=5)
+    mock_requests_get.assert_called_once_with(
+        url=urls[0],
+        timeout=5,
+        allow_redirects=False,
+    )
     assert results[urls[0]] == "404 Not Found"
 
 
@@ -69,7 +95,11 @@ def test_check_urls_request_exceptions(
     urls = ["https://www.problem.com"]
     results = check_urls(urls)
 
-    mock_requests_get.assert_called_once_with(url=urls[0], timeout=5)
+    mock_requests_get.assert_called_once_with(
+        url=urls[0],
+        timeout=5,
+        allow_redirects=False,
+    )
     assert results[urls[0]] == expected_status
 
 
@@ -133,5 +163,55 @@ def test_check_urls_custom_timeout(mocker: MockerFixture):
     custom_timeout = 10
     results = check_urls(urls, timeout=custom_timeout)
 
-    mock_requests_get.assert_called_once_with(url=urls[0], timeout=custom_timeout)
+    mock_requests_get.assert_called_once_with(
+        url=urls[0],
+        timeout=custom_timeout,
+        allow_redirects=False,
+    )
     assert results[urls[0]] == "200 OK"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1/",
+        "https://10.0.0.1/",
+        "https://169.254.169.254/latest/meta-data/",
+        "ftp://example.com/file",
+        "https://user:password@example.com/",
+    ],
+)
+def test_check_urls_blocks_unsafe_urls(
+    mocker: MockerFixture,
+    url: str,
+) -> None:
+    mock_requests_get = mocker.patch(
+        "devops_automation.http_checker.checker.requests.get"
+    )
+
+    results = check_urls([url])
+
+    assert results[url].startswith("BLOCKED:")
+    mock_requests_get.assert_not_called()
+
+
+def test_check_urls_blocks_redirect_to_private_address(
+    mocker: MockerFixture,
+) -> None:
+    mock_requests_get = mocker.patch(
+        "devops_automation.http_checker.checker.requests.get"
+    )
+    mock_response = mocker.MagicMock(spec=requests.Response)
+    mock_response.status_code = 302
+    mock_response.headers = {"Location": "http://127.0.0.1/admin"}
+    mock_requests_get.return_value = mock_response
+
+    url = "https://www.example.com/start"
+    results = check_urls([url])
+
+    assert results[url].startswith("BLOCKED:")
+    mock_requests_get.assert_called_once_with(
+        url=url,
+        timeout=5,
+        allow_redirects=False,
+    )
