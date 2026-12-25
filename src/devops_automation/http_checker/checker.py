@@ -1,16 +1,44 @@
+import http.client
 import ipaddress
 import logging
 import socket
+import ssl
 from collections.abc import Collection
 from urllib.parse import parse_qsl, urlencode, urljoin, urlparse
 
-import requests
+from devops_automation.exception_handling.exceptions import UnsafeUrlError
+from devops_automation.http_checker.models import HttpResult
 
 logger = logging.getLogger(__name__)
 
 
-class UnsafeUrlError(ValueError):
-    pass
+class PinningHTTPSConnection(http.client.HTTPSConnection):
+    def __init__(
+        self,
+        address: str,
+        port: int,
+        timeout: int,
+        context: ssl.SSLContext,
+        server_hostname: str,
+    ) -> None:
+        super().__init__(
+            address,
+            port=port,
+            timeout=timeout,
+            context=context,
+        )
+        self.server_hostname = server_hostname
+        self.ssl_context = context
+
+    def connect(self) -> None:
+        sock = socket.create_connection(
+            (self.host, self.port),
+            timeout=self.timeout,
+        )
+        self.sock = self.ssl_context.wrap_socket(
+            sock,
+            server_hostname=self.server_hostname,
+        )
 
 
 def _sanitize_url(url: str) -> str:
@@ -58,7 +86,54 @@ def _sanitize_url(url: str) -> str:
     return sanitized
 
 
-def _validate_url(url: str) -> None:
+def _send_http_request(
+    url: str,
+    hostname: str,
+    address: str,
+    port: int,
+    timeout: int,
+) -> HttpResult:
+    parsed = urlparse(url)
+    target = parsed.path or "/"
+    if parsed.query:
+        target = f"{target}?{parsed.query}"
+
+    host_header = hostname
+    if (parsed.scheme == "http" and port != 80) or (
+        parsed.scheme == "https" and port != 443
+    ):
+        host_header = f"{hostname}:{port}"
+
+    if parsed.scheme == "https":
+        context = ssl.create_default_context()
+        connection = PinningHTTPSConnection(
+            address,
+            port=port,
+            timeout=timeout,
+            context=context,
+            server_hostname=hostname,
+        )
+    else:
+        connection = http.client.HTTPConnection(
+            address,
+            port=port,
+            timeout=timeout,
+        )
+
+    try:
+        connection.request("GET", target, headers={"Host": host_header})
+        response = connection.getresponse()
+        headers = {name.lower(): value for name, value in response.getheaders()}
+        return HttpResult(
+            status_code=response.status,
+            reason=response.reason,
+            headers=headers,
+        )
+    finally:
+        connection.close()
+
+
+def _validate_url(url: str) -> tuple[str, str, int]:
     try:
         parsed = urlparse(url)
         port = parsed.port
@@ -78,13 +153,12 @@ def _validate_url(url: str) -> None:
     if "%" in hostname:
         raise UnsafeUrlError("Zone identifiers are not allowed")
 
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
     try:
         addresses = [ipaddress.ip_address(hostname)]
     except ValueError:
         try:
-            resolved = socket.getaddrinfo(
-                hostname, port or 443, type=socket.SOCK_STREAM
-            )
+            resolved = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
         except socket.gaierror as exc:
             raise UnsafeUrlError("Hostname could not be resolved") from exc
         addresses = [
@@ -94,6 +168,7 @@ def _validate_url(url: str) -> None:
 
     if not addresses or any(not address.is_global for address in addresses):
         raise UnsafeUrlError("URL resolves to a non-public network address")
+    return hostname, str(addresses[0]), port
 
 
 def check_urls(
@@ -120,23 +195,24 @@ def check_urls(
         try:
             safe_url = _sanitize_url(url)
             logger.debug("Checking URL: %s", safe_url)
-            _validate_url(url)
             current_url = url
 
             for _ in range(5):
-                response = requests.get(
+                hostname, address, port = _validate_url(current_url)
+                response = _send_http_request(
                     url=current_url,
+                    hostname=hostname,
+                    address=address,
+                    port=port,
                     timeout=timeout,
-                    allow_redirects=False,
                 )
                 if response.status_code not in {301, 302, 303, 307, 308}:
                     break
 
-                location = response.headers.get("Location")
+                location = response.headers.get("location")
                 if not location:
                     break
                 current_url = urljoin(current_url, location)
-                _validate_url(current_url)
             else:
                 status = "TOO_MANY_REDIRECTS"
                 results[url] = status
@@ -144,25 +220,18 @@ def check_urls(
 
             status = (
                 f"{response.status_code} OK"
-                if response.ok
+                if 200 <= response.status_code < 400
                 else f"{response.status_code} {response.reason}"
             )
         except UnsafeUrlError as err:
             status = f"BLOCKED: {err}"
             logger.warning("Blocked unsafe URL %s", _sanitize_url(url))
-        except requests.exceptions.Timeout:
+        except TimeoutError:
             status = "TIMEOUT"
             logger.warning("Request to %s timed out.", _sanitize_url(url))
-        except requests.exceptions.ConnectionError:
+        except socket.gaierror, ConnectionError, http.client.HTTPException, OSError:
             status = "CONNECTION_ERROR"
             logger.warning("Connection error for %s.", _sanitize_url(url))
-        except requests.exceptions.RequestException as err:
-            status = f"REQUEST_ERROR: {type(err).__name__}"
-            logger.warning(
-                "Unexpected request error for %s: %s",
-                _sanitize_url(url),
-                type(err).__name__,
-            )
 
         results[url] = status
         logger.debug("Checked: %-40s -> %s", _sanitize_url(url), status)
