@@ -2,7 +2,7 @@ import ipaddress
 import logging
 import socket
 from collections.abc import Collection
-from urllib.parse import urljoin, urlparse
+from urllib.parse import parse_qsl, urlencode, urljoin, urlparse
 
 import requests
 
@@ -11,6 +11,51 @@ logger = logging.getLogger(__name__)
 
 class UnsafeUrlError(ValueError):
     pass
+
+
+def _sanitize_url(url: str) -> str:
+    try:
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+    except ValueError:
+        return "[REDACTED URL]"
+
+    if not parsed.scheme or not hostname:
+        return "[REDACTED URL]"
+
+    if ":" in hostname and not hostname.startswith("["):
+        host = f"[{hostname}]"
+    else:
+        host = hostname
+
+    try:
+        if parsed.port is not None:
+            host = f"{host}:{parsed.port}"
+    except ValueError:
+        return "[REDACTED URL]"
+
+    query_params = parse_qsl(parsed.query, keep_blank_values=True)
+    sensitive_names = {
+        "authorization",
+        "credential",
+        "passwd",
+        "password",
+        "secret",
+        "signature",
+        "token",
+    }
+    sanitized_params = []
+    for name, value in query_params:
+        normalized = name.lower()
+        is_sensitive = normalized in sensitive_names or any(
+            marker in normalized for marker in ("auth", "key", "secret", "token")
+        )
+        sanitized_params.append((name, "REDACTED" if is_sensitive else value))
+
+    sanitized = f"{parsed.scheme.lower()}://{host}{parsed.path}"
+    if sanitized_params:
+        sanitized = f"{sanitized}?{urlencode(sanitized_params)}"
+    return sanitized
 
 
 def _validate_url(url: str) -> None:
@@ -73,7 +118,8 @@ def check_urls(
         status: str = "UNKNOWN"
 
         try:
-            logger.debug(f"Checking URL: {url}")
+            safe_url = _sanitize_url(url)
+            logger.debug("Checking URL: %s", safe_url)
             _validate_url(url)
             current_url = url
 
@@ -103,21 +149,23 @@ def check_urls(
             )
         except UnsafeUrlError as err:
             status = f"BLOCKED: {err}"
-            logger.warning("Blocked unsafe URL %s", url)
+            logger.warning("Blocked unsafe URL %s", _sanitize_url(url))
         except requests.exceptions.Timeout:
             status = "TIMEOUT"
-            logger.warning(f"Request to {url} timed out.")
+            logger.warning("Request to %s timed out.", _sanitize_url(url))
         except requests.exceptions.ConnectionError:
             status = "CONNECTION_ERROR"
-            logger.warning(f"Connection error for {url}.")
+            logger.warning("Connection error for %s.", _sanitize_url(url))
         except requests.exceptions.RequestException as err:
             status = f"REQUEST_ERROR: {type(err).__name__}"
-            logger.exception(
-                f"An unexpected request error occurred for {url}",
+            logger.warning(
+                "Unexpected request error for %s: %s",
+                _sanitize_url(url),
+                type(err).__name__,
             )
 
         results[url] = status
-        logger.debug(f"Checked: {url:<40} -> {status}")
+        logger.debug("Checked: %-40s -> %s", _sanitize_url(url), status)
 
     logger.info("URL check finished.")
     return results

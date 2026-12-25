@@ -4,7 +4,7 @@ import pytest
 import requests
 from pytest_mock import MockerFixture
 
-from devops_automation.http_checker.checker import check_urls
+from devops_automation.http_checker.checker import _sanitize_url, check_urls
 
 
 @pytest.fixture(autouse=True)
@@ -214,4 +214,20 @@ def test_check_urls_blocks_redirect_to_private_address(
         url=url,
         timeout=5,
         allow_redirects=False,
+    )
+
+
+def test__sanitize_url_redacts_credentials_and_sensitive_parameters() -> None:
+    sanitized = _sanitize_url(
+        "https://user:password@www.example.com/path"
+        "?token=abc&api_key=def&view=full#fragment"
+    )
+
+    assert "user" not in sanitized
+    assert "password" not in sanitized
+    assert "abc" not in sanitized
+    assert "def" not in sanitized
+    assert "fragment" not in sanitized
+    assert sanitized == (
+        "https://www.example.com/path?token=REDACTED&api_key=REDACTED&view=full"
     )

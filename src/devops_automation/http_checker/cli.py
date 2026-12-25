@@ -3,7 +3,7 @@ from collections.abc import Collection
 
 import click
 
-from devops_automation.http_checker.checker import check_urls
+from devops_automation.http_checker.checker import _sanitize_url, check_urls
 
 logging.basicConfig(
     level=logging.INFO,
@@ -38,7 +38,7 @@ def main(urls: Collection[str], timeout: int, verbose: bool) -> None:
         logging.getLogger().setLevel(logging.DEBUG)
         logger.debug("Verbose logging enabled.")
 
-    logger.debug(f"Received urls: {urls}")
+    logger.debug("Received urls: %s", [_sanitize_url(url) for url in urls])
     logger.debug(f"Received timeout: {timeout}")
     logger.debug(f"Received verbose: {verbose}")
 
@@ -54,7 +54,7 @@ def main(urls: Collection[str], timeout: int, verbose: bool) -> None:
     click.echo("\n--- Results ---")
     for url, status in results.items():
         fg_color = "green" if "OK" in status else "red"
-        click.secho(f"{url:<40} -> {status}", fg=fg_color)
+        click.secho(f"{_sanitize_url(url):<40} -> {status}", fg=fg_color)
 
 
 if __name__ == "__main__":
