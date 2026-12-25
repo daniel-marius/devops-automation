@@ -48,12 +48,23 @@ jobs:
 
   lint-static-checks:
     runs-on: ubuntu-latest
-    name: Lint, Format, Type
+    name: Dependency Scan, Lint, Format, Type
     needs: codeql
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+
+      - name: Scan locked Python dependencies
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: uv.lock
+          scanners: vuln
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: "CRITICAL,HIGH,MEDIUM,LOW"
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7
