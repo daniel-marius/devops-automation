@@ -1,10 +1,14 @@
 import socket
 
 import pytest
-import requests
 from pytest_mock import MockerFixture
 
-from devops_automation.http_checker.checker import _sanitize_url, check_urls
+from devops_automation.http_checker.checker import (
+    _sanitize_url,
+    _validate_url,
+    check_urls,
+)
+from devops_automation.http_checker.models import HttpResult
 
 
 @pytest.fixture(autouse=True)
@@ -24,46 +28,44 @@ def public_dns(mocker: MockerFixture) -> None:
 
 
 def test_check_urls_success(mocker: MockerFixture) -> None:
-    mock_requests_get = mocker.patch(
-        "devops_automation.http_checker.checker.requests.get",
+    mock_send = mocker.patch(
+        "devops_automation.http_checker.checker._send_http_request",
+        return_value=HttpResult(status_code=200, reason="OK", headers={}),
     )
-
-    mock_response = mocker.MagicMock(spec=requests.Response)
-    mock_response.status_code = 200
-    mock_response.reason = "OK"
-    mock_response.ok = True
-    mock_requests_get.return_value = mock_response
 
     urls = ["https://www.example.com"]
     results = check_urls(urls=urls)
 
     # requests.get is synchronous, so assert the normal call rather than await it.
-    mock_requests_get.assert_called_once_with(
+    mock_send.assert_called_once_with(
         url=urls[0],
+        hostname="www.example.com",
+        address="93.184.216.34",
+        port=443,
         timeout=5,
-        allow_redirects=False,
     )
     assert results[urls[0]] == "200 OK"
 
 
 def test_check_urls_client_error(mocker: MockerFixture) -> None:
-    mock_requests_get = mocker.patch(
-        "devops_automation.http_checker.checker.requests.get"
+    mock_send = mocker.patch(
+        "devops_automation.http_checker.checker._send_http_request",
+        return_value=HttpResult(
+            status_code=404,
+            reason="Not Found",
+            headers={},
+        ),
     )
-
-    mock_response = mocker.MagicMock(spec=requests.Response)
-    mock_response.status_code = 404
-    mock_response.reason = "Not Found"
-    mock_response.ok = False
-    mock_requests_get.return_value = mock_response
 
     urls = ["https://www.example.com/nonexistent"]
     results = check_urls(urls)
 
-    mock_requests_get.assert_called_once_with(
+    mock_send.assert_called_once_with(
         url=urls[0],
+        hostname="www.example.com",
+        address="93.184.216.34",
+        port=443,
         timeout=5,
-        allow_redirects=False,
     )
     assert results[urls[0]] == "404 Not Found"
 
@@ -71,63 +73,43 @@ def test_check_urls_client_error(mocker: MockerFixture) -> None:
 @pytest.mark.parametrize(
     "error_exception, expected_status",
     [
-        (requests.exceptions.Timeout, "TIMEOUT"),
-        (
-            requests.exceptions.ConnectionError,
-            "CONNECTION_ERROR",
-        ),
-        (
-            requests.exceptions.RequestException,
-            "REQUEST_ERROR: RequestException",
-        ),
+        (TimeoutError("timed out"), "TIMEOUT"),
+        (ConnectionError("connection failed"), "CONNECTION_ERROR"),
+        (OSError("request failed"), "CONNECTION_ERROR"),
     ],
 )
 def test_check_urls_request_exceptions(
     mocker: MockerFixture,
-    error_exception: type[requests.exceptions.RequestException],
+    error_exception: BaseException,
     expected_status: str,
 ) -> None:
-    mock_requests_get = mocker.patch(
-        "devops_automation.http_checker.checker.requests.get"
+    mock_send = mocker.patch(
+        "devops_automation.http_checker.checker._send_http_request",
+        side_effect=error_exception,
     )
-    mock_requests_get.side_effect = error_exception(f"Simulated {expected_status}")
 
     urls = ["https://www.problem.com"]
     results = check_urls(urls)
 
-    mock_requests_get.assert_called_once_with(
+    mock_send.assert_called_once_with(
         url=urls[0],
+        hostname="www.problem.com",
+        address="93.184.216.34",
+        port=443,
         timeout=5,
-        allow_redirects=False,
     )
     assert results[urls[0]] == expected_status
 
 
 def test_check_urls_with_multiple_urls(mocker: MockerFixture):
-    mock_requests_get = mocker.patch(
-        "devops_automation.http_checker.checker.requests.get"
+    mock_send = mocker.patch(
+        "devops_automation.http_checker.checker._send_http_request",
+        side_effect=[
+            HttpResult(status_code=200, reason="OK", headers={}),
+            TimeoutError("Simulated timeout"),
+            HttpResult(status_code=500, reason="Server Error", headers={}),
+        ],
     )
-
-    # First call: OK
-    mock_response_ok = mocker.MagicMock(spec=requests.Response)
-    mock_response_ok.status_code = 200
-    mock_response_ok.reason = "OK"
-    mock_response_ok.ok = True
-
-    # Second call: Timeout
-    timeout_exception = requests.exceptions.Timeout("Simulated timeout")
-
-    # Third call: 500 Server Error
-    mock_response_fail = mocker.MagicMock(spec=requests.Response)
-    mock_response_fail.status_code = 500
-    mock_response_fail.reason = "Server Error"
-    mock_response_fail.ok = False
-
-    mock_requests_get.side_effect = [
-        mock_response_ok,
-        timeout_exception,
-        mock_response_fail,
-    ]
 
     urls = [
         "https://success.com",
@@ -137,7 +119,7 @@ def test_check_urls_with_multiple_urls(mocker: MockerFixture):
     results = check_urls(urls)
 
     assert len(results) == 3
-    assert mock_requests_get.call_count == 3
+    assert mock_send.call_count == 3
     assert results["https://success.com"] == "200 OK"
     assert results["https://timeout.com"] == "TIMEOUT"
     assert results["https://servererror.com"] == "500 Server Error"
@@ -149,24 +131,21 @@ def test_check_urls_empty_list():
 
 
 def test_check_urls_custom_timeout(mocker: MockerFixture):
-    mock_requests_get = mocker.patch(
-        "devops_automation.http_checker.checker.requests.get"
+    mock_send = mocker.patch(
+        "devops_automation.http_checker.checker._send_http_request",
+        return_value=HttpResult(status_code=200, reason="OK", headers={}),
     )
-
-    mock_response = mocker.MagicMock(spec=requests.Response)
-    mock_response.status_code = 200
-    mock_response.reason = "OK"
-    mock_response.ok = True
-    mock_requests_get.return_value = mock_response
 
     urls = ["https://www.example.com"]
     custom_timeout = 10
     results = check_urls(urls, timeout=custom_timeout)
 
-    mock_requests_get.assert_called_once_with(
+    mock_send.assert_called_once_with(
         url=urls[0],
+        hostname="www.example.com",
+        address="93.184.216.34",
+        port=443,
         timeout=custom_timeout,
-        allow_redirects=False,
     )
     assert results[urls[0]] == "200 OK"
 
@@ -185,35 +164,38 @@ def test_check_urls_blocks_unsafe_urls(
     mocker: MockerFixture,
     url: str,
 ) -> None:
-    mock_requests_get = mocker.patch(
-        "devops_automation.http_checker.checker.requests.get"
+    mock_send = mocker.patch(
+        "devops_automation.http_checker.checker._send_http_request"
     )
 
     results = check_urls([url])
 
     assert results[url].startswith("BLOCKED:")
-    mock_requests_get.assert_not_called()
+    mock_send.assert_not_called()
 
 
 def test_check_urls_blocks_redirect_to_private_address(
     mocker: MockerFixture,
 ) -> None:
-    mock_requests_get = mocker.patch(
-        "devops_automation.http_checker.checker.requests.get"
+    mock_send = mocker.patch(
+        "devops_automation.http_checker.checker._send_http_request",
+        return_value=HttpResult(
+            status_code=302,
+            reason="Found",
+            headers={"location": "http://127.0.0.1/admin"},
+        ),
     )
-    mock_response = mocker.MagicMock(spec=requests.Response)
-    mock_response.status_code = 302
-    mock_response.headers = {"Location": "http://127.0.0.1/admin"}
-    mock_requests_get.return_value = mock_response
 
     url = "https://www.example.com/start"
     results = check_urls([url])
 
     assert results[url].startswith("BLOCKED:")
-    mock_requests_get.assert_called_once_with(
+    mock_send.assert_called_once_with(
         url=url,
+        hostname="www.example.com",
+        address="93.184.216.34",
+        port=443,
         timeout=5,
-        allow_redirects=False,
     )
 
 
@@ -230,4 +212,32 @@ def test__sanitize_url_redacts_credentials_and_sensitive_parameters() -> None:
     assert "fragment" not in sanitized
     assert sanitized == (
         "https://www.example.com/path?token=REDACTED&api_key=REDACTED&view=full"
+    )
+
+
+def test_validate_url_returns_resolved_address_for_pinned_request(
+    mocker: MockerFixture,
+) -> None:
+    getaddrinfo = mocker.patch(
+        "devops_automation.http_checker.checker.socket.getaddrinfo",
+        return_value=[
+            (
+                socket.AF_INET,
+                socket.SOCK_STREAM,
+                socket.IPPROTO_TCP,
+                "",
+                ("93.184.216.34", 443),
+            )
+        ],
+    )
+
+    hostname, address, port = _validate_url("https://www.example.com/path")
+
+    assert hostname == "www.example.com"
+    assert address == "93.184.216.34"
+    assert port == 443
+    getaddrinfo.assert_called_once_with(
+        "www.example.com",
+        443,
+        type=socket.SOCK_STREAM,
     )

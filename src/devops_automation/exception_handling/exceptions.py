@@ -27,6 +27,10 @@ class ConfigValueError(ValueError):
         super().__init__(full_message)
 
 
+class UnsafeUrlError(ValueError):
+    """Raised when a URL is malformed or targets a non-public destination."""
+
+
 class DeploymentError(Exception):
     """Raised when a deployment fails."""
 

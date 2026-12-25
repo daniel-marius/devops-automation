@@ -1,3 +1,4 @@
+import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -34,6 +35,7 @@ class CopyDirectory:
             raise NotADirectoryError(
                 f"Destination parent is not a directory: {destination.parent}"
             )
+        self._require_no_symlinks(source)
 
         staging = Path(
             tempfile.mkdtemp(prefix=f".{destination.name}-", dir=destination.parent)
@@ -61,3 +63,14 @@ class CopyDirectory:
             raise ValueError(
                 f"{label.capitalize()} must be inside allowed root: {self.allowed_root}"
             ) from exc
+
+    def _require_no_symlinks(self, source: Path) -> None:
+        for root, directories, files in os.walk(source, followlinks=False):
+            for name in directories:
+                path = Path(root) / name
+                if path.is_symlink():
+                    raise ValueError(f"Source contains a symlink: {path}")
+            for name in files:
+                path = Path(root) / name
+                if path.is_symlink():
+                    raise ValueError(f"Source contains a symlink: {path}")

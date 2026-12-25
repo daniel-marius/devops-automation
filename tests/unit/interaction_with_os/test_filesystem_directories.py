@@ -142,6 +142,31 @@ def test_copy_directory_rejects_symlink_destination(tmp_path: Path) -> None:
     assert outside.is_dir()
 
 
+@pytest.mark.parametrize("symlink_type", ["file", "directory"])
+def test_copy_directory_rejects_nested_symlinks(
+    tmp_path: Path,
+    symlink_type: str,
+) -> None:
+    source = tmp_path / "source"
+    source.mkdir()
+    outside = tmp_path / "outside"
+
+    if symlink_type == "file":
+        outside.write_text("outside")
+        (source / "nested-link").symlink_to(outside)
+    else:
+        outside.mkdir()
+        (source / "nested-link").symlink_to(outside, target_is_directory=True)
+
+    destination = tmp_path / "destination"
+
+    with pytest.raises(ValueError, match="Source contains a symlink"):
+        CopyDirectory(tmp_path).copy_directory(source, destination)
+
+    assert outside.exists()
+    assert not destination.exists()
+
+
 def test_list_directories_returns_only_direct_subdirectories(tmp_path: Path) -> None:
     nested_directory = tmp_path / "nested"
     nested_directory.mkdir()
