@@ -376,9 +376,11 @@ checks, then the test suite. On pushes to `main`, it builds and scans the
 Docker image before pushing it. It also runs on pushes to other branches,
 pull requests targeting `main`, and manual dispatches.
 
+Run the local quality checks with Make:
+
 ```bash
-uv run ruff check .
-uv run ruff format --check .
-uv run ty check .
-uv run pytest -v
+make quality
 ```
+
+Run individual checks with `make lint`, `make format-check`, `make type`, or
+`make test`. Use `make fix` to apply lint and formatting fixes.

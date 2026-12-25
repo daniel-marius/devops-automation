@@ -7,12 +7,14 @@ on:
   workflow_dispatch:
 
 permissions:
+  # Keep the workflow token read-only unless a job explicitly needs more.
   contents: read
 
 env:
   IMAGE: devops-automation
 
 jobs:
+  # Analyze both Python code and GitHub Actions workflow definitions first.
   codeql:
     name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
@@ -26,6 +28,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # These interpreted languages do not require a separate build step.
           - language: actions
             build-mode: none
           - language: python
@@ -46,6 +49,7 @@ jobs:
         with:
           category: "/language:${{ matrix.language }}"
 
+  # Scan the complete lockfile so development and runtime dependencies are covered.
   python-dependencies-scan:
     runs-on: ubuntu-latest
     name: Dependency scan
@@ -66,6 +70,7 @@ jobs:
           ignore-unfixed: true
           severity: "CRITICAL,HIGH,MEDIUM,LOW"
 
+  # Run code quality checks only after CodeQL and the dependency scan succeed.
   lint-static-checks:
     runs-on: ubuntu-latest
     name: Lint, Format, Type
@@ -98,6 +103,7 @@ jobs:
       - name: Run type
         run: uv run ty check .
 
+  # Run the test suite on the project's CI Python version after static checks.
   tests:
     runs-on: ubuntu-latest
     name: Automated testing
@@ -123,6 +129,7 @@ jobs:
       - name: Automated tests with Pytest
         run: uv run pytest -v .
 
+  # Publish only validated images from pushes to main, never from PRs or other branches.
   build-and-push:
     name: Build and Push Docker Container
     runs-on: ubuntu-latest
@@ -140,6 +147,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          # Load the image locally so Trivy can scan it before it is published.
           load: true
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE }}:latest
 
@@ -151,12 +159,14 @@ jobs:
           image-ref: ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE }}:latest
           format: table
           exit-code: "1"
+          # Only findings with an available fix block the build.
           ignore-unfixed: true
           vuln-type: "os,library"
           severity: "CRITICAL,HIGH,MEDIUM,LOW"
           # pip's bundled SBOM lists stale versions that differ from installed package metadata.
           skip-files: "**/pip/_vendor/bom.cdx.json"
 
+      # Delay registry credentials until after scanning to limit their exposure.
       - name: Login to Docker Hub
         uses: docker/login-action@v4
         with:
