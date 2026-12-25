@@ -30,7 +30,7 @@ def test_data_pipeline_creates_copies_and_removes_directories(
     source = tmp_path / "source"
     destination = tmp_path / "destination"
     pipeline = DataPipeline(
-        copy_directory=CopyDirectory(),
+        copy_directory=CopyDirectory(tmp_path),
         create_directory=CreateDirectory(),
         list_directories=ListDirectories(),
         remove_directory=RemoveDirectory(),

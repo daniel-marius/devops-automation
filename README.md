@@ -41,10 +41,13 @@ Build the image from the project root, then start the container:
 
 ```bash
 docker build -t devops-automation:latest .
-docker run --rm --name python-api -p 8000:8000 devops-automation:latest
+docker run --rm --name python-api -p 127.0.0.1:8000:8000 devops-automation:latest
 ```
 
-The API is available at [http://127.0.0.1:8000](http://127.0.0.1:8000).
+The API is available only on the host loopback interface at
+[http://127.0.0.1:8000](http://127.0.0.1:8000). The container uses
+`uv.lock` with `uv sync --locked --no-dev` so its Python dependencies are
+reproducible and match the lockfile.
 Stop the container with `Ctrl+C`.
 
 ## Run with Docker Compose
@@ -77,6 +80,12 @@ The CLI uses Click to collect positional URLs, validate `--timeout` as an
 integer, and enable DEBUG logging with `-v`/`--verbose`. It delegates the
 network requests to `check_urls()` and prints each URL's status as a result.
 No URLs produces a usage hint and exits successfully.
+
+The checker accepts only HTTP and HTTPS URLs and rejects credentials, private
+or link-local addresses, and redirects to unsafe destinations. Redirects are
+followed only after validating each subsequent destination. Log and terminal
+output redacts URL credentials and common sensitive query parameters such as
+`token`, `password`, and `api_key`.
 
 The checker is also registered as a direct project command:
 

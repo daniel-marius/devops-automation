@@ -8,12 +8,6 @@ RUN apt-get update \
     && apt-get upgrade -y \
     && rm -rf /var/lib/apt/lists/*
 
-# Upgrade vulnerable packages included in the base Python installation.
-RUN python -m pip install --no-cache-dir --upgrade \
-    "msgpack>=1.2.3" \
-    "setuptools>=78.1.1" \
-    "urllib3>=2.8.0"
-
 # Set the application working directory.
 WORKDIR /app
 
@@ -50,5 +44,5 @@ ENV PATH="/app/.venv/bin:$PATH"
 # Document the port used by the API.
 EXPOSE 8000
 
-# Start the API server on all interfaces.
+# Start the API server inside the container.
 CMD ["uvicorn", "devops_automation.api:app", "--host", "0.0.0.0", "--port", "8000"]
