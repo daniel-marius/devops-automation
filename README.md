@@ -370,9 +370,14 @@ uv run pytest -v tests/unit/regex/test_regex.py
 
 ## Quality checks
 
+The GitHub Actions workflow runs CodeQL first, followed by lint, formatting,
+and type checks, then the test suite. On pushes to `main`, it builds and scans
+the Docker image before pushing it. It also runs on pushes to other branches,
+pull requests targeting `main`, and manual dispatches.
+
 ```bash
 uv run ruff check .
-uv run ruff format .
+uv run ruff format --check .
 uv run ty check .
 uv run pytest -v
 ```
