@@ -1,7 +1,7 @@
 # Use a minimal Python 3.15 base image.
 FROM python:3.15-slim
 # Copy the pinned uv executables into the image.
-COPY --from=ghcr.io/astral-sh/uv:0.12.17 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/
 
 # Apply available Debian security updates.
 RUN apt-get update \

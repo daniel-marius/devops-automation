@@ -78,7 +78,7 @@ jobs:
         run: uv run pytest -v .
 
   build-and-push:
-    name: Build and Push Container
+    name: Build and Push Docker Container
     runs-on: ubuntu-latest
     needs: test
     if: github.event_name == 'push'
