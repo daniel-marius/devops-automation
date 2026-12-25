@@ -44,5 +44,5 @@ ENV PATH="/app/.venv/bin:$PATH"
 # Document the port used by the API.
 EXPOSE 8000
 
-# Start the API server on all interfaces.
+# Start the API server inside the container.
 CMD ["uvicorn", "devops_automation.api:app", "--host", "0.0.0.0", "--port", "8000"]
