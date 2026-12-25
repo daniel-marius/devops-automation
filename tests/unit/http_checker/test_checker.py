@@ -215,8 +215,6 @@ def test_check_urls_blocks_redirect_to_private_address(
         timeout=5,
         allow_redirects=False,
     )
-
-
 def test__sanitize_url_redacts_credentials_and_sensitive_parameters() -> None:
     sanitized = _sanitize_url(
         "https://user:password@www.example.com/path"
