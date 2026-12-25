@@ -1,0 +1,183 @@
+name: Python DevOps Automation CI/CD
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  # Keep the workflow token read-only unless a job explicitly needs more.
+  contents: read
+
+env:
+  IMAGE: devops-automation
+
+jobs:
+  # Analyze both Python code and GitHub Actions workflow definitions first.
+  codeql:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      packages: read
+      actions: read
+      contents: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # These interpreted languages do not require a separate build step.
+          - language: actions
+            build-mode: none
+          - language: python
+            build-mode: none
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"
+
+  # Scan the complete lockfile so development and runtime dependencies are covered.
+  python-dependencies-scan:
+    runs-on: ubuntu-latest
+    name: Dependency scan
+    needs: codeql
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Scan locked Python dependencies
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: uv.lock
+          scanners: vuln
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: "CRITICAL,HIGH,MEDIUM,LOW"
+
+  # Run code quality checks only after CodeQL and the dependency scan succeed.
+  lint-static-checks:
+    runs-on: ubuntu-latest
+    name: Lint, Format, Type
+    needs: python-dependencies-scan
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install 3.15
+
+      - name: Install dependencies
+        run: uv sync --locked --all-groups
+
+      - name: Show selected Python version
+        run: uv run python --version
+
+      - name: Run lint
+        run: uv run ruff check .
+
+      - name: Check formatting
+        run: uv run ruff format --check .
+
+      - name: Run type
+        run: uv run ty check .
+
+  # Run the test suite on the project's CI Python version after static checks.
+  tests:
+    runs-on: ubuntu-latest
+    name: Automated testing
+    needs: lint-static-checks
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.15']
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: uv sync --locked --all-groups
+
+      - name: Automated tests with Pytest
+        run: uv run pytest -v .
+
+  # Publish only validated images from pushes to main, never from PRs or other branches.
+  build-and-push:
+    name: Build and Push Docker Container
+    runs-on: ubuntu-latest
+    needs: tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build and load
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          # Load the image locally so Trivy can scan it before it is published.
+          load: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE }}:latest
+
+      - name: Scan image for vulnerabilities
+        id: scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE }}:latest
+          format: table
+          exit-code: "1"
+          # Only findings with an available fix block the build.
+          ignore-unfixed: true
+          vuln-type: "os,library"
+          severity: "CRITICAL,HIGH,MEDIUM,LOW"
+          # pip's bundled SBOM lists stale versions that differ from installed package metadata.
+          skip-files: "**/pip/_vendor/bom.cdx.json"
+
+      # Delay registry credentials until after scanning to limit their exposure.
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE }}:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE }}:${{ github.sha }}

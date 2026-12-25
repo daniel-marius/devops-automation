@@ -35,6 +35,34 @@ The service is available at [http://127.0.0.1:8000](http://127.0.0.1:8000). Usef
 
 Stop the server with `Ctrl+C`.
 
+## Run with Docker
+
+Build the image from the project root, then start the container:
+
+```bash
+docker build -t devops-automation:latest .
+docker run --rm --name python-api -p 8000:8000 devops-automation:latest
+```
+
+The API is available at [http://127.0.0.1:8000](http://127.0.0.1:8000).
+Stop the container with `Ctrl+C`.
+
+## Run with Docker Compose
+
+From the project root, build and start the service defined in
+`docker-compose.yml`:
+
+```bash
+docker compose up --build
+```
+
+The API is available at [http://127.0.0.1:8000](http://127.0.0.1:8000).
+Stop the service with `Ctrl+C`, then remove the container with:
+
+```bash
+docker compose down
+```
+
 ## HTTP URL checker
 
 The HTTP URL checker accepts one or more URLs and reports the status of each
@@ -342,9 +370,17 @@ uv run pytest -v tests/unit/regex/test_regex.py
 
 ## Quality checks
 
+The GitHub Actions workflow runs CodeQL first, followed by a Trivy scan of
+`uv.lock` (including development dependencies), lint, formatting, and type
+checks, then the test suite. On pushes to `main`, it builds and scans the
+Docker image before pushing it. It also runs on pushes to other branches,
+pull requests targeting `main`, and manual dispatches.
+
+Run the local quality checks with Make:
+
 ```bash
-uv run ruff check .
-uv run ruff format .
-uv run ty check .
-uv run pytest -v
+make quality
 ```
+
+Run individual checks with `make lint`, `make format-check`, `make type`, or
+`make test`. Use `make fix` to apply lint and formatting fixes.
