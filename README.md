@@ -35,6 +35,34 @@ The service is available at [http://127.0.0.1:8000](http://127.0.0.1:8000). Usef
 
 Stop the server with `Ctrl+C`.
 
+## Run with Docker
+
+Build the image from the project root, then start the container:
+
+```bash
+docker build -t devops-automation:latest .
+docker run --rm --name python-api -p 8000:8000 devops-automation:latest
+```
+
+The API is available at [http://127.0.0.1:8000](http://127.0.0.1:8000).
+Stop the container with `Ctrl+C`.
+
+## Run with Docker Compose
+
+From the project root, build and start the service defined in
+`docker-compose.yml`:
+
+```bash
+docker compose up --build
+```
+
+The API is available at [http://127.0.0.1:8000](http://127.0.0.1:8000).
+Stop the service with `Ctrl+C`, then remove the container with:
+
+```bash
+docker compose down
+```
+
 ## HTTP URL checker
 
 The HTTP URL checker accepts one or more URLs and reports the status of each
