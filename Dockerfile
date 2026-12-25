@@ -1,7 +1,7 @@
+# syntax=docker/dockerfile:1
+
 # Use a minimal Python 3.15 base image.
 FROM python:3.15-slim
-# Copy the pinned uv executable into the image.
-COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/
 
 # Apply available Debian security updates.
 RUN apt-get update \
@@ -40,7 +40,8 @@ COPY --chown=appuser:appuser src ./src
 USER appuser
 
 # Install only locked production dependencies.
-RUN uv sync --locked --no-dev \
+RUN --mount=from=ghcr.io/astral-sh/uv:0.14.0,source=/uv,target=/usr/local/bin/uv \
+    uv sync --locked --no-dev \
     && uv cache clean
 
 # Make the virtual environment's commands available.
