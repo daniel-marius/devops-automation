@@ -2,7 +2,7 @@ name: Python DevOps Automation CI/CD
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feature/**"]
   pull_request:
     branches: [main]
 
@@ -81,7 +81,7 @@ jobs:
           exit-code: "1"
           ignore-unfixed: true
           vuln-type: "os,library"
-          severity: "CRITICAL,HIGH"
+          severity: "CRITICAL,HIGH,MEDIUM"
           # pip's bundled SBOM lists stale versions that differ from installed package metadata.
           skip-files: "**/pip/_vendor/bom.cdx.json"
 
