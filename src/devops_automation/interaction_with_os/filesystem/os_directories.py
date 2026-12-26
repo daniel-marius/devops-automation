@@ -1,5 +1,6 @@
 import logging
 import os
+import stat
 from collections.abc import Callable
 from enum import Enum
 from pathlib import Path
@@ -27,23 +28,6 @@ class OsDirectories:
         self.path_parent_0: Callable[[], str] = os.getcwd
         self.file_path: str = os.path.realpath(__file__)
         self.pr: str = os.path.dirname(self.file_path)
-
-    def _contained_file(self, file_path: str | os.PathLike[str]) -> Path:
-        path = Path(file_path)
-        if path.is_symlink():
-            raise ValueError("File path must not be a symlink")
-
-        resolved = path.resolve(strict=True)
-        if not resolved.is_file():
-            raise ValueError("Path must be a regular file")
-
-        try:
-            resolved.relative_to(self.allowed_root)
-        except ValueError as exc:
-            raise ValueError(
-                f"File path must be inside allowed root: {self.allowed_root}"
-            ) from exc
-        return resolved
 
     def create_ch_dir(
         self,
@@ -81,7 +65,9 @@ class OsDirectories:
         if action == Action.DELETE:
             logger.info("\nBefore Removal :")
             self.traverse(path=source.parent)
-            os.remove(source)
+
+            self._secure_remove(file_path)
+
             logger.info("\n\nAfter Removal")
             self.traverse(path=source.parent)
         elif action == Action.RENAME:
@@ -125,3 +111,77 @@ class OsDirectories:
             for _, _, files in os.walk(path):
                 for file in files:
                     logger.info("File %s", file)
+
+    def _contained_file(self, file_path: str | os.PathLike[str]) -> Path:
+        path = Path(file_path)
+        if path.is_symlink():
+            raise ValueError("File path must not be a symlink")
+
+        resolved = path.resolve(strict=True)
+        if not resolved.is_file():
+            raise ValueError("Path must be a regular file")
+
+        try:
+            resolved.relative_to(self.allowed_root)
+        except ValueError as exc:
+            raise ValueError(
+                f"File path must be inside allowed root: {self.allowed_root}"
+            ) from exc
+        return resolved
+
+    def _secure_remove(
+        self,
+        file_path: str | os.PathLike[str],
+    ) -> None:
+        """
+            CWE-367 - Time-of-check Time-of-use (TOCTOU) Race Condition
+            This method securely removes a file by ensuring it is within the allowed root
+            and by using file descriptors to avoid TOCTOU race conditions.
+        """
+        root_fd: int = os.open(
+            self.allowed_root,
+            os.O_RDONLY | os.O_DIRECTORY,
+        )
+
+        try:
+            path: Path = Path(file_path)
+
+            if not path.is_absolute():
+                path = Path.cwd() / path
+
+            relative_path: Path = path.relative_to(self.allowed_root)
+
+            if not relative_path.parts:
+                raise ValueError("Cannot remove the allowed root")
+
+            parent_fd: int = os.dup(root_fd)
+
+            try:
+                for part in relative_path.parts[:-1]:
+                    next_fd: int = os.open(
+                        part,
+                        os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                        dir_fd=parent_fd,
+                    )
+
+                    os.close(parent_fd)
+                    parent_fd: int = next_fd
+
+                filename: str = relative_path.parts[-1]
+
+                file_stat = os.stat(
+                    path=filename,
+                    dir_fd=parent_fd,
+                    follow_symlinks=False,
+                )
+
+                if not stat.S_ISREG(file_stat.st_mode):
+                    raise ValueError("Path must be a regular file")
+
+                os.unlink(path=filename, dir_fd=parent_fd)
+
+            finally:
+                os.close(fd=parent_fd)
+
+        finally:
+            os.close(fd=root_fd)
