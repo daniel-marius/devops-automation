@@ -1,6 +1,6 @@
 import os
+import secrets
 import shutil
-import tempfile
 from pathlib import Path
 
 
@@ -20,14 +20,16 @@ class CopyDirectory:
         if dst.is_symlink():
             raise ValueError("Destination must not be a symlink")
 
-        source = src.resolve(strict=True)
-        destination = dst.resolve(strict=False)
+        source: Path = src.resolve(strict=True)
+        destination: Path = dst.resolve(strict=False)
 
-        self._require_regular_directory(source, "source")
+        self._require_regular_directory(path=source, label="source")
+
         if destination.exists():
-            self._require_regular_directory(destination, "destination")
-        self._require_contained(source, "source")
-        self._require_contained(destination, "destination")
+            self._require_regular_directory(path=destination, label="destination")
+
+        self._require_contained(path=source, label="source")
+        self._require_contained(path=destination, label="destination")
 
         if destination == self.allowed_root:
             raise ValueError("Destination cannot be the allowed root")
@@ -35,10 +37,11 @@ class CopyDirectory:
             raise NotADirectoryError(
                 f"Destination parent is not a directory: {destination.parent}"
             )
-        self._require_no_symlinks(source)
+        self._require_no_symlinks(source=source)
 
-        staging = Path(
-            tempfile.mkdtemp(prefix=f".{destination.name}-", dir=destination.parent)
+        staging: Path = self._secure_mkdtemp(
+            destination_parent=destination.parent,
+            destination_name=destination.name,
         )
         try:
             shutil.copytree(source, staging, dirs_exist_ok=True)
@@ -74,3 +77,65 @@ class CopyDirectory:
                 path = Path(root) / name
                 if path.is_symlink():
                     raise ValueError(f"Source contains a symlink: {path}")
+
+    def _secure_mkdtemp(
+        self,
+        destination_parent: Path,
+        destination_name: str,
+    ) -> Path:
+        """
+        CWE-367 - Time-of-check Time-of-use (TOCTOU) Race Condition
+        Securely create a temporary staging directory inside the destination parent directory.
+        Ensures that the directory is created with POSIX protections and avoids symlink attacks.
+
+        Args:
+            destination_parent (Path): The parent directory where the staging directory will be created.
+            destination_name (str): The name of the destination directory.
+
+        Returns:
+            Path: The path to the newly created staging directory.
+        """
+
+        if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
+            raise NotImplementedError("POSIX directory protections are required")
+
+        root_fd: int = os.open(
+            self.allowed_root,
+            os.O_RDONLY | os.O_DIRECTORY,
+        )
+
+        parent_fd: int = os.dup(root_fd)
+
+        try:
+            relative_parent: Path = destination_parent.resolve(strict=True).relative_to(
+                self.allowed_root
+            )
+
+            for part in relative_parent.parts:
+                next_fd: int = os.open(
+                    part,
+                    os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                    dir_fd=parent_fd,
+                )
+                os.close(parent_fd)
+                parent_fd: int = next_fd
+
+            for _ in range(100):
+                staging_name: str = f".{destination_name}-{secrets.token_hex(8)}"
+
+                try:
+                    os.mkdir(
+                        path=staging_name,
+                        mode=0o700,
+                        dir_fd=parent_fd,
+                    )
+                    return destination_parent / staging_name
+
+                except FileExistsError:
+                    continue
+
+            raise FileExistsError("Could not create a unique staging directory")
+
+        finally:
+            os.close(fd=parent_fd)
+            os.close(fd=root_fd)

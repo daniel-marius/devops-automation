@@ -1,4 +1,5 @@
 import logging
+import re
 from collections.abc import Collection
 
 import click
@@ -12,6 +13,12 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger(__name__)
+
+
+def sanitize_terminal_output(value: str) -> str:
+    """Remove ANSI escape sequences and terminal control characters."""
+    value = re.sub(r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])", "", value)
+    return "".join(char for char in value if char.isprintable())
 
 
 @click.command()
@@ -38,7 +45,10 @@ def main(urls: Collection[str], timeout: int, verbose: bool) -> None:
         logging.getLogger().setLevel(logging.DEBUG)
         logger.debug("Verbose logging enabled.")
 
-    logger.debug("Received urls: %s", [_sanitize_url(url) for url in urls])
+    logger.debug(
+        "Received urls: %s",
+        [sanitize_terminal_output(_sanitize_url(url)) for url in urls],
+    )
     logger.debug(f"Received timeout: {timeout}")
     logger.debug(f"Received verbose: {verbose}")
 
@@ -53,8 +63,15 @@ def main(urls: Collection[str], timeout: int, verbose: bool) -> None:
 
     click.echo("\n--- Results ---")
     for url, status in results.items():
-        fg_color = "green" if "OK" in status else "red"
-        click.secho(f"{_sanitize_url(url):<40} -> {status}", fg=fg_color)
+        safe_url = sanitize_terminal_output(_sanitize_url(url))
+        safe_status = sanitize_terminal_output(status)
+
+        fg_color = "green" if "OK" in safe_status else "red"
+
+        click.secho(
+            f"{safe_url:<40} -> {safe_status}",
+            fg=fg_color,
+        )
 
 
 if __name__ == "__main__":
