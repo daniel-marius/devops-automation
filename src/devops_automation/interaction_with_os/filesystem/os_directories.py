@@ -57,7 +57,7 @@ class OsDirectories:
         new_name: str = "rename.txt",
     ) -> None:
         try:
-            source = self._contained_file(file_path)
+            source = self._contained_file(file_path=file_path)
         except FileNotFoundError:
             logger.info("File does not exist; cannot delete or rename")
             return
@@ -66,7 +66,7 @@ class OsDirectories:
             logger.info("\nBefore Removal :")
             self.traverse(path=source.parent)
 
-            self._secure_remove(file_path)
+            self._secure_remove(file_path=file_path)
 
             logger.info("\n\nAfter Removal")
             self.traverse(path=source.parent)
@@ -74,10 +74,10 @@ class OsDirectories:
             if Path(new_name).name != new_name or new_name in {"", ".", ".."}:
                 raise ValueError("New name must be a plain filename")
 
-            destination = source.parent / new_name
+            destination: Path = source.parent / new_name
             if destination.is_symlink():
                 raise ValueError("Destination must not be a symlink")
-            destination = destination.resolve(strict=False)
+            destination: Path = destination.resolve(strict=False)
             try:
                 destination.relative_to(self.allowed_root)
             except ValueError as exc:
@@ -87,7 +87,7 @@ class OsDirectories:
 
             logger.info("\nBefore Rename :")
             self.traverse(path=source.parent)
-            os.rename(source, destination)
+            os.rename(src=source, dst=destination)
             logger.info("\n\nAfter Rename :")
             self.traverse(path=source.parent)
         else:
@@ -100,7 +100,7 @@ class OsDirectories:
     ) -> None:
         # The default branch recurses manually; os.walk visits files at every depth.
         if not tr_all:
-            files: list[str] = os.listdir(path)
+            files: list[str] = os.listdir(path=path)
             for file in files:
                 if os.path.isdir(os.path.join(path, file)):
                     logger.info("Dir: %s", os.path.join(path, file))
@@ -113,11 +113,11 @@ class OsDirectories:
                     logger.info("File %s", file)
 
     def _contained_file(self, file_path: str | os.PathLike[str]) -> Path:
-        path = Path(file_path)
+        path: Path = Path(file_path)
         if path.is_symlink():
             raise ValueError("File path must not be a symlink")
 
-        resolved = path.resolve(strict=True)
+        resolved: Path = path.resolve(strict=True)
         if not resolved.is_file():
             raise ValueError("Path must be a regular file")
 
@@ -134,9 +134,9 @@ class OsDirectories:
         file_path: str | os.PathLike[str],
     ) -> None:
         """
-            CWE-367 - Time-of-check Time-of-use (TOCTOU) Race Condition
-            This method securely removes a file by ensuring it is within the allowed root
-            and by using file descriptors to avoid TOCTOU race conditions.
+        CWE-367 - Time-of-check Time-of-use (TOCTOU) Race Condition
+        This method securely removes a file by ensuring it is within the allowed root
+        and by using file descriptors to avoid TOCTOU race conditions.
         """
         root_fd: int = os.open(
             self.allowed_root,
