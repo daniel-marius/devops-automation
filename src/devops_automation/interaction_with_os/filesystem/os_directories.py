@@ -98,19 +98,48 @@ class OsDirectories:
         path: str | os.PathLike[str],
         tr_all: bool = False,
     ) -> None:
-        # The default branch recurses manually; os.walk visits files at every depth.
-        if not tr_all:
-            files: list[str] = os.listdir(path=path)
-            for file in files:
-                if os.path.isdir(os.path.join(path, file)):
-                    logger.info("Dir: %s", os.path.join(path, file))
-                    self.traverse(path=os.path.join(path, file))
-                else:
-                    logger.info(os.path.join(path, file))
-        else:
-            for _, _, files in os.walk(path):
-                for file in files:
-                    logger.info("File %s", file)
+        """
+        CWE-59 - Improper Link Resolution Before File Access
+        Securely traverse the directory, avoiding symbolic links to prevent improper link resolution.
+        Logs the files and directories encountered.
+        """
+        directory: Path = Path(path).resolve(strict=True)
+
+        if not directory.is_dir():
+            raise NotADirectoryError(directory)
+
+        if tr_all:
+            for root, directories, files in os.walk(directory, followlinks=False):
+                root_path = Path(root)
+                for name in list(directories):
+                    if (root_path / name).is_symlink():
+                        logger.warning("Skipping symbolic link: %s", root_path / name)
+                        directories.remove(name)
+                for name in files:
+                    file_path = root_path / name
+                    if file_path.is_symlink():
+                        logger.warning("Skipping symbolic link: %s", file_path)
+                        continue
+                    logger.info("File %s", name)
+            return
+
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                # Do not follow symbolic links.
+                if entry.is_symlink():
+                    logger.warning("Skipping symbolic link: %s", entry.path)
+                    continue
+
+                if entry.is_dir(follow_symlinks=False):
+                    logger.info("Dir: %s", entry.path)
+
+                    self.traverse(
+                        path=entry.path,
+                        tr_all=False,
+                    )
+
+                elif entry.is_file(follow_symlinks=False):
+                    logger.info("%s", entry.path)
 
     def _contained_file(self, file_path: str | os.PathLike[str]) -> Path:
         path: Path = Path(file_path)
