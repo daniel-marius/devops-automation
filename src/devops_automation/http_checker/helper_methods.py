@@ -1,4 +1,5 @@
 import http.client
+import re
 import socket
 import ssl
 from ipaddress import IPv4Address, IPv6Address, ip_address
@@ -10,6 +11,58 @@ from devops_automation.http_checker.helper_classes import (
     PinningHTTPSConnection,
 )
 from devops_automation.http_checker.models import HttpResult
+
+
+def sanitize_terminal_output(value: str) -> str:
+    """
+    Remove ANSI escape sequences and terminal control characters
+    to prevent terminal output manipulation (CWE-150).
+
+    URLs and server-provided status text can contain untrusted terminal
+    sequences.  Sanitizing it before Click prints output prevents terminal
+    control injection even when the URL sanitizer or server response changes.
+
+    This is defense against terminal escape injection: hidden ANSI sequences
+    could otherwise alter displayed text, move the cursor, clear the terminal,
+    or trigger terminal-specific behavior.
+    Args:
+        value: The string to sanitize for terminal output.
+
+    Returns:
+        A sanitized string with ANSI escape sequences and non-printable characters removed.
+
+
+    Examples:
+        1. ANSI color codes:
+           Input:  "\\x1b[31mERROR\\x1b[0m"
+           Output: "ERROR"
+
+        2. Terminal formatting sequences:
+           Input:  "\\x1b[1mImportant message\\x1b[0m"
+           Output: "Important message"
+
+        3. Cursor manipulation:
+           Input:  "Hello\\x1b[2JWorld"
+           Output: "HelloWorld"
+
+        4. Newline and carriage return characters:
+           Input:  "Hello\\r\\nWorld"
+           Output: "HelloWorld"
+
+        5. Null bytes and other non-printable characters:
+           Input:  "Hello\\x00World"
+           Output: "HelloWorld"
+
+        6. Normal text remains unchanged:
+           Input:  "https://example.com - OK"
+           Output: "https://example.com - OK"
+    """
+    new_value: str = re.sub(
+        pattern=r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])",
+        repl="",
+        string=value,
+    )
+    return "".join(char for char in new_value if char.isprintable())
 
 
 def sanitize_url(url: str) -> str:
