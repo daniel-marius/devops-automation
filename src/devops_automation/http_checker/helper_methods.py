@@ -1,0 +1,240 @@
+import http.client
+import socket
+import ssl
+from ipaddress import IPv4Address, IPv6Address, ip_address
+from urllib.parse import parse_qsl, urlencode, urlparse
+
+from devops_automation.exception_handling.exceptions import UnsafeUrlError
+from devops_automation.http_checker.helper_classes import (
+    LimitedHTTPResponse,
+    PinningHTTPSConnection,
+)
+from devops_automation.http_checker.models import HttpResult
+
+
+def sanitize_url(url: str) -> str:
+    """
+    Format a URL safely for logs and terminal output.
+
+    Credentials and known sensitive query parameter names are removed or
+    replaced because URLs are untrusted and may contain secret values.
+    Keeping this separate from request validation ensures the network code
+    always receives the original URL while human-facing output is redacted.
+
+    Returns:
+        str: The sanitized URL, or "[REDACTED URL]" if the URL is invalid.
+    """
+
+    try:
+        parsed = urlparse(url=url)
+        hostname = parsed.hostname
+
+        if not parsed.scheme or not hostname:
+            return "[REDACTED URL]"
+
+        if ":" in hostname and not hostname.startswith("["):
+            host = f"[{hostname}]"
+        else:
+            host = hostname
+
+        if parsed.port is not None:
+            host = f"{host}:{parsed.port}"
+
+        sensitive_names: set[str] = {
+            "authorization",
+            "credential",
+            "passwd",
+            "password",
+            "secret",
+            "signature",
+            "token",
+            "api_key",
+            "apikey",
+            "access_token",
+            "refresh_token",
+            "client_secret",
+            "session_id",
+        }
+
+        sanitized_params = []
+        for name, value in parse_qsl(qs=parsed.query, keep_blank_values=True):
+            normalized: str = name.lower().replace("-", "_")
+            is_sensitive: bool = normalized in sensitive_names or any(
+                marker in normalized
+                for marker in (
+                    "auth",
+                    "key",
+                    "secret",
+                    "token",
+                    "password",
+                    "credential",
+                    "signature",
+                )
+            )
+            sanitized_params.append((name, "REDACTED" if is_sensitive else value))
+
+        sanitized: str = f"{parsed.scheme.lower()}://{host}{parsed.path or ''}"
+        if sanitized_params:
+            sanitized += f"?{urlencode(sanitized_params)}"
+
+        return sanitized
+    except ValueError:
+        return "[REDACTED URL]"
+
+
+def send_http_request(
+    url: str,
+    hostname: str,
+    address: str,
+    port: int,
+    timeout: int,
+) -> HttpResult:
+    """
+    Send one HTTP GET request using an already-validated address.
+
+    The hostname is used for the HTTP ``Host`` header and for TLS certificate
+    verification, while ``address`` is the socket destination.  Separating
+    these values lets DNS resolution happen once as a security check and then
+    pins the connection to the returned public IP.  Pydantic's ``HttpResult``
+    normalizes status, reason, and headers for the orchestration function.
+
+    Args:
+        url: The URL to send the request to.
+        hostname: The hostname to use in the Host header.
+        address: The IP address of the server.
+        port: The port to connect to.
+        timeout: The timeout for the request in seconds.
+
+    Returns:
+        HttpResult: The result of the HTTP request.
+    """
+
+    parsed = urlparse(url=url)
+    target: str = parsed.path or "/"
+    if parsed.query:
+        target = f"{target}?{parsed.query}"
+
+    # Include a non-default port in the Host header while preserving virtual-host
+    # routing for servers that serve many domains.
+    host_header: str = hostname
+    if (parsed.scheme == "http" and port != 80) or (
+        parsed.scheme == "https" and port != 443
+    ):
+        host_header = f"{hostname}:{port}"
+
+    if parsed.scheme == "https":
+        context: ssl.SSLContext = ssl.create_default_context()
+        # This pinned connection prevents DNS resolution from changing between
+        # validation and socket connection (DNS rebinding).
+        connection = PinningHTTPSConnection(
+            address=address,
+            port=port,
+            timeout=timeout,
+            context=context,
+            server_hostname=hostname,
+        )
+    else:
+        connection = http.client.HTTPConnection(
+            host=address,
+            port=port,
+            timeout=timeout,
+        )
+
+    # Standard HTTPResponse reads all headers before exposing them.  The custom
+    # response type limits that untrusted input to bounded header memory.
+    connection.response_class = LimitedHTTPResponse
+
+    try:
+        connection.request("GET", target, headers={"Host": host_header})
+        response = connection.getresponse()
+        headers = {name.lower(): value for name, value in response.getheaders()}
+        return HttpResult(
+            status_code=response.status,
+            reason=response.reason,
+            headers=headers,
+        )
+    finally:
+        connection.close()
+
+
+def validate_url(url: str) -> tuple[str, str, int]:
+    """
+    Validate URL syntax and resolve only publicly routable destinations.
+
+    This method exists to prevent the checker from becoming an SSRF primitive:
+    it rejects unsupported schemes, embedded credentials, invalid ports,
+    IPv6 zone identifiers, resolution failures, and private/local IP ranges.
+    It validates every resolved address and returns the first address for
+    use by a pinned network connection.
+
+    Security facts:
+    - Blocking private, loopback, link-local, reserved, multicast, and
+      unspecified addresses prevents access to internal services and link-local
+      metadata endpoints.
+    - Resolving every address and rejecting the result if any address is unsafe
+      prevents a hostname from silently selecting an internal DNS answer.
+    - Rejecting embedded credentials prevents URL credentials from being
+      confused with URL routing and keeps credential-bearing input out of
+      request construction and logs.
+    - This is application-level protection; production deployments should still
+      use network egress controls because DNS and routing behavior can change
+      outside this process.
+
+    Raises:
+        UnsafeUrlError: If the URL is invalid or resolves to a non-public IP address.
+    """
+
+    try:
+        parsed = urlparse(url)
+        port = parsed.port
+    except ValueError as exc:
+        raise UnsafeUrlError("Invalid URL") from exc
+
+    if parsed.scheme not in {"http", "https"}:
+        raise UnsafeUrlError("Only HTTP and HTTPS URLs are allowed")
+    if not parsed.hostname:
+        raise UnsafeUrlError("URL must include a hostname")
+    if parsed.username or parsed.password:
+        raise UnsafeUrlError("URLs must not include embedded credentials")
+    if port is not None and not 1 <= port <= 65535:
+        raise UnsafeUrlError("Invalid URL port")
+
+    hostname = parsed.hostname.rstrip(".")
+    if "%" in hostname:
+        raise UnsafeUrlError("Zone identifiers are not allowed")
+
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    try:
+        addresses: list[IPv4Address | IPv6Address] = [ip_address(hostname)]
+    except ValueError:
+        try:
+            resolved = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
+        except socket.gaierror as exc:
+            raise UnsafeUrlError("Hostname could not be resolved") from exc
+        addresses: list[IPv4Address | IPv6Address] = [
+            ip_address(str(address[4][0]).split("%", 1)[0]) for address in resolved
+        ]
+
+    # Reject empty DNS results.
+    if not addresses:
+        raise UnsafeUrlError("Hostname did not resolve to any IP addresses")
+
+    # Validate every resolved IP address.
+    for address in addresses:
+        # Normalize IPv4-mapped IPv6 addresses.
+        if isinstance(address, IPv6Address) and address.ipv4_mapped is not None:
+            address = address.ipv4_mapped
+
+        if (
+            not address.is_global
+            or address.is_private
+            or address.is_loopback
+            or address.is_link_local
+            or address.is_multicast
+            or address.is_reserved
+            or address.is_unspecified
+        ):
+            raise UnsafeUrlError("URL resolves to a non-public network address")
+
+    # Pin the connection to the validated IP address.
+    return hostname, str(addresses[0]), port

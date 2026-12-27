@@ -3,10 +3,10 @@ import socket
 import pytest
 from pytest_mock import MockerFixture
 
-from devops_automation.http_checker.checker import (
-    _sanitize_url,
-    _validate_url,
-    check_urls,
+from devops_automation.http_checker.checker import check_urls
+from devops_automation.http_checker.helper_methods import (
+    sanitize_url,
+    validate_url,
 )
 from devops_automation.http_checker.models import HttpResult
 
@@ -200,7 +200,7 @@ def test_check_urls_blocks_redirect_to_private_address(
 
 
 def test__sanitize_url_redacts_credentials_and_sensitive_parameters() -> None:
-    sanitized = _sanitize_url(
+    sanitized = sanitize_url(
         "https://user:password@www.example.com/path"
         "?token=abc&api_key=def&view=full#fragment"
     )
@@ -231,7 +231,7 @@ def test_validate_url_returns_resolved_address_for_pinned_request(
         ],
     )
 
-    hostname, address, port = _validate_url("https://www.example.com/path")
+    hostname, address, port = validate_url("https://www.example.com/path")
 
     assert hostname == "www.example.com"
     assert address == "93.184.216.34"
