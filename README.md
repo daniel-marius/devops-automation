@@ -87,6 +87,66 @@ followed only after validating each subsequent destination. Log and terminal
 output redacts URL credentials and common sensitive query parameters such as
 `token`, `password`, and `api_key`.
 
+### HTTP checker implementation
+
+The checker is split into small units so security policy, network transport,
+response parsing, and CLI presentation can be tested independently:
+
+- `check_urls()` is the batch orchestrator. It validates each URL, follows at
+  most five redirects, converts known network failures into stable status
+  strings, and continues checking later URLs in the collection.
+- `validate_url()` enforces the SSRF (server-side request forgery) policy.
+  It allows only HTTP/HTTPS, rejects embedded credentials and invalid ports,
+  resolves hostnames, rejects private/reserved/loopback/link-local/multicast
+  addresses, and returns the hostname plus resolved address used for pinning.
+- `send_http_request()` performs the actual GET request. It keeps the
+  hostname separately from the resolved IP address so virtual-host routing,
+  Host headers, and HTTPS certificate verification use the domain while the
+  socket connects to the validated address.
+- `PinningHTTPSConnection` and `LimitedHTTPResponse` provide transport
+  protections. The HTTPS connection uses the pinned IP while verifying the
+  original hostname, and the limited response reader caps header line size,
+  total header size, and header count.
+- `sanitize_url()` removes credentials and values from sensitive query
+  parameters before URLs are written to logs or the terminal.
+- `HttpResult` is a frozen Pydantic model that normalizes status code, reason,
+  and headers for the rest of the checker.
+
+Together these boundaries address multiple classes of risk:
+
+- **SSRF:** Public-address validation and redirect revalidation prevent the
+  checker from acting as a proxy to internal services or link-local metadata.
+- **DNS rebinding:** HTTPS connections are pinned to the address selected after
+  validation while TLS still verifies the original domain name.
+- **Credential disclosure:** URL credentials and common sensitive query values
+  are removed before logging or terminal display.
+- **Terminal escape injection:** ANSI and control characters are stripped before
+  URL-derived values or server status text are printed.
+- **Header denial of service:** Header line size, total size, and header count
+  are capped before Python parses the response.
+- **Redirect abuse:** Redirect chains are bounded and every destination is
+  resolved and validated before the next request.
+
+These checks are application-layer mitigations, not a complete network security
+boundary. Production systems should also restrict outbound traffic with firewall
+rules or proxies, isolate the checker process, and use authenticated monitoring
+for allowed destinations.
+
+An example redirect flow is:
+
+1. Validate the original URL and resolve its public IP addresses.
+2. Connect to the first resolved address and send the request.
+3. If the response is redirecting, validate the `Location` header and resolve
+   the resulting absolute URL.
+4. Repeat from validation until a non-redirect response or the redirect limit
+   is reached.
+
+Run only the HTTP checker tests with:
+
+```bash
+uv run pytest -v tests/unit/http_checker
+```
+
 The checker is also registered as a direct project command:
 
 ```bash
