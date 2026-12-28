@@ -248,19 +248,17 @@ The filesystem and process examples include several application-level
 protections for untrusted paths and process identifiers:
 
 - **CWE-59 improper link resolution:** Directory traversal skips symbolic
-  links. Cleanup, largest-file analysis, and directory copying reject or ignore
-  links instead of following them outside an allowed root.
+  links. Cleanup and largest-file analysis reject or ignore links instead of
+  following them outside an allowed root.
 - **CWE-367 time-of-check/time-of-use races:** File removal, old-file cleanup,
-  temporary staging, copying, and destination replacement use
-  `dir_fd`, `O_NOFOLLOW`, and inode checks where supported. This keeps checks
-  and operations tied to opened directories and reduces symlink substitution
-  races.
-- **Allowed-root confinement:** Directory-copying, renaming, and secure file
-  removal validate that source and destination paths remain below an explicit
-  allowed root.
+  renaming, and secure file removal use `dir_fd`, `O_NOFOLLOW`, and inode checks
+  where supported. This keeps checks and operations tied to opened directories
+  and reduces symlink substitution races.
+- **Allowed-root confinement:** Renaming and secure file removal validate that
+  source and destination paths remain below an explicit allowed root.
 - **Input validation:** TCP ports must be in the range 1–65535, process IDs
   must be positive, cleanup age must be a positive integer, copy destinations
-  cannot be the allowed root, and nested source symlinks are rejected.
+  cannot be the allowed root.
 - **Process safety:** The TCP-port helper runs `lsof` with fixed arguments,
   starts in simulation mode by default, waits for a bounded graceful timeout,
   and only escalates to `SIGKILL` when `--force` is explicitly selected.
