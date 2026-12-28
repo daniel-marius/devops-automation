@@ -46,8 +46,8 @@ def main(urls: Collection[str], timeout: int, verbose: bool) -> None:
         "Received urls: %s",
         [sanitize_terminal_output(value=sanitize_url(url=url)) for url in urls],
     )
-    logger.debug(f"Received timeout: {timeout}")
-    logger.debug(f"Received verbose: {verbose}")
+    logger.debug("Received timeout: %s", timeout)
+    logger.debug("Received verbose: %s", verbose)
 
     if not urls:
         logger.warning("No URLs provided to check.")

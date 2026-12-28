@@ -6,6 +6,7 @@ from urllib.parse import urljoin
 
 from devops_automation.exception_handling.exceptions import UnsafeUrlError
 from devops_automation.http_checker.helper_methods import (
+    sanitize_terminal_output,
     sanitize_url,
     send_http_request,
     validate_timeout,
@@ -74,7 +75,7 @@ def check_urls(
 
         try:
             # Never put credentials or sensitive query values in log messages.
-            safe_url: str = _sanitize_url(url=url)
+            safe_url: str = sanitize_terminal_output(value=sanitize_url(url=url))
             logger.debug("Checking URL: %s", safe_url)
             current_url = url
 
@@ -128,18 +129,25 @@ def check_urls(
                 results[url] = status
                 continue
 
+            safe_reason: str = sanitize_terminal_output(value=response.reason)
             status = (
                 f"{response.status_code} OK"
                 if 200 <= response.status_code < 400
-                else f"{response.status_code} {response.reason}"
+                else f"{response.status_code} {safe_reason}"
             )
         except UnsafeUrlError as err:
             status = f"BLOCKED: {err}"
-            logger.warning("Blocked unsafe URL %s", sanitize_url(url=url))
+            logger.warning(
+                "Blocked unsafe URL %s",
+                sanitize_terminal_output(value=sanitize_url(url=url)),
+            )
 
         except TimeoutError:
             status = "TIMEOUT"
-            logger.warning("Request to %s timed out.", sanitize_url(url=url))
+            logger.warning(
+                "Request to %s timed out.",
+                sanitize_terminal_output(value=sanitize_url(url=url)),
+            )
 
         except (
             socket.gaierror,
@@ -150,11 +158,15 @@ def check_urls(
             status = "CONNECTION_ERROR"
             logger.warning(
                 "Connection error for %s.",
-                sanitize_url(url=url),
+                sanitize_terminal_output(value=sanitize_url(url=url)),
             )
 
         results[url] = status
-        logger.debug("Checked: %-40s -> %s", sanitize_url(url=url), status)
+        logger.debug(
+            "Checked: %-40s -> %s",
+            sanitize_terminal_output(value=sanitize_url(url=url)),
+            sanitize_terminal_output(value=status),
+        )
 
     logger.info("URL check finished.")
     return results

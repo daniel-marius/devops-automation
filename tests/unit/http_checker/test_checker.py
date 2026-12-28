@@ -153,6 +153,23 @@ def test_check_urls_custom_timeout(mocker: MockerFixture):
     assert results[urls[0]] == "200 OK"
 
 
+def test_check_urls_sanitizes_server_reason(mocker: MockerFixture) -> None:
+    mock_send = mocker.patch(
+        "devops_automation.http_checker.checker._send_http_request",
+        return_value=HttpResult(
+            status_code=500,
+            reason="Server\x1b[31m Error\r\nInjected",
+            headers={},
+        ),
+    )
+
+    url = "https://www.example.com"
+    results = check_urls([url])
+
+    assert results[url] == "500 Server ErrorInjected"
+    mock_send.assert_called_once()
+
+
 def test_check_urls_rejects_invalid_timeout(mocker: MockerFixture) -> None:
     mock_send = mocker.patch(
         "devops_automation.http_checker.checker._send_http_request"
