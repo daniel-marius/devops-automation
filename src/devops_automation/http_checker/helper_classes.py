@@ -1,3 +1,5 @@
+"""Helper classes for the HTTP checker."""
+
 import http.client
 import io
 import socket
@@ -42,6 +44,7 @@ class PinningHTTPSConnection(http.client.HTTPSConnection):
             context: The SSL context to use for the connection.
             server_hostname: The server hostname for SSL verification.
         """
+
         super().__init__(
             address,
             port=port,
@@ -55,6 +58,7 @@ class PinningHTTPSConnection(http.client.HTTPSConnection):
         """
         Establish the HTTPS connection to the pinned IP address.
         """
+
         sock = socket.create_connection(
             (self.host, self.port),
             timeout=self.timeout,
@@ -99,6 +103,7 @@ class LimitedHeaderReader:
             max_total_size: The maximum allowed total size of all headers.
             max_header_count: The maximum allowed number of headers.
         """
+
         self.fp = fp
         self.max_line_size = max_line_size
         self.max_total_size = max_total_size
@@ -121,6 +126,7 @@ class LimitedHeaderReader:
                                        the total headers exceed the maximum allowed size,
                                        or the number of headers exceeds the maximum allowed count.
         """
+
         read_size: int = self.max_line_size + 1
 
         if size >= 0:
@@ -170,7 +176,6 @@ class LimitedHTTPResponse(http.client.HTTPResponse):
         """
 
         original_fp = self.fp
-
         self.fp = cast(
             io.BufferedReader,
             LimitedHeaderReader(

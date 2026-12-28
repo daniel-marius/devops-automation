@@ -1,3 +1,5 @@
+"""DNS analyzer module for resolving domains and generating reports."""
+
 import csv
 import logging
 from collections.abc import Callable
@@ -15,6 +17,8 @@ logger = logging.getLogger(__name__)
 
 
 class DnsAnalyzer:
+    """DNS analyzer class to resolve domains and generate reports."""
+
     def analyze_dns(
         self, resolver: Callable[..., DnsResolverResponse], domains: list[Domain]
     ) -> None:

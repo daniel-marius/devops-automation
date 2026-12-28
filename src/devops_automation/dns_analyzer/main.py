@@ -13,6 +13,7 @@ DOMAINS = [
 
 def main() -> None:
     """Wire the resolver and analyzer together, then run the default domains."""
+
     dns_analyzer: DnsAnalyzer = DnsAnalyzer()
     dns_resolver: DnsResolver = DnsResolver()
     data_pipeline: DataPipeline = DataPipeline(

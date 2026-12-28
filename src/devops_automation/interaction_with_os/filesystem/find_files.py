@@ -1,3 +1,5 @@
+"""Find files matching a pattern recursively in specified directories."""
+
 import os
 from collections.abc import Iterable
 from fnmatch import fnmatch
@@ -8,7 +10,16 @@ def find_files(
     pattern: str,
     folders: Iterable[str | os.PathLike[str]],
 ) -> list[Path]:
-    """Find matching regular files recursively, using case-insensitive patterns."""
+    """Find matching regular files recursively, using case-insensitive patterns.
+
+    Parameters:
+    - pattern: The filename pattern to match (case-insensitive).
+    - folders: An iterable of directory paths to search within.
+
+    Returns:
+    - A list of Path objects representing the matching files, sorted deterministically.
+    """
+
     matches: set[Path] = set()
     normalized_pattern = pattern.lower()
 

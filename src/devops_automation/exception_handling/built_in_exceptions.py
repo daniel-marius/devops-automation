@@ -1,3 +1,5 @@
+"""Exception handling utilities for built-in exceptions."""
+
 import builtins
 import inspect
 import logging
@@ -7,6 +9,7 @@ logger = logging.getLogger(__name__)
 
 def file_not_found_error(file_path: str) -> None:
     """Read a file while logging and preserving the original filesystem error."""
+
     try:
         with open(file_path, "r") as f:
             f.read()
@@ -23,6 +26,7 @@ def file_not_found_error(file_path: str) -> None:
 
 def show_tree(base, level=0, max_depth=1) -> None:
     """Log a built-in class hierarchy below a selected base class."""
+
     if level > max_depth:
         return
 

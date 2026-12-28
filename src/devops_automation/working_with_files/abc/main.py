@@ -13,6 +13,7 @@ OUTPUT_PATH = DATA_DIRECTORY / "servers_abc.yaml"
 
 def main() -> None:
     """Run the ABC-based CSV-to-YAML conversion example."""
+
     servers: list[Server] = ServerCsvFile().read(INPUT_PATH)
     ServerYamlFile().write(OUTPUT_PATH, servers)
 

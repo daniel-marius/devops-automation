@@ -21,6 +21,7 @@ class ContextFilter(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         """Add sample context fields and allow the record to be emitted."""
+
         record.ip = choice(self.IP_ADDRESSES)
         record.user = choice(self.USERS)
         return True

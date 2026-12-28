@@ -1,3 +1,5 @@
+"""Models for the HTTP checker."""
+
 from pydantic import BaseModel, ConfigDict
 
 

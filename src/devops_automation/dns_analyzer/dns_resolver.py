@@ -1,3 +1,5 @@
+"""DNS resolver module for resolving domains and generating DNS responses."""
+
 import socket
 import time
 
@@ -5,6 +7,8 @@ from devops_automation.dns_analyzer.models import DnsResolverResponse, Domain
 
 
 class DnsResolver:
+    """DNS resolver class to resolve domains and generate DNS responses."""
+
     def resolve_dns(self, domain: Domain) -> DnsResolverResponse:
         """Resolve *domain* and report unique addresses and elapsed time."""
         start: float = time.perf_counter()

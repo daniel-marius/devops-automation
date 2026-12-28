@@ -48,6 +48,8 @@ class InjectingFilter(logging.Filter):
         self.app = app
 
     def filter(self, record: logging.LogRecord) -> bool:
+        """Inject request context into the log record and filter by app name."""
+
         request = ctx_request.get()
         app_name = ctx_appname.get()
         if request is None or app_name is None:
@@ -73,6 +75,7 @@ class WebApp:
 
     def process_request(self, request: Request) -> None:
         """Store request context, process it, and restore the context afterward."""
+
         request_token = ctx_request.set(request)
         app_name_token = ctx_appname.set(self.name)
         self.num_requests += 1

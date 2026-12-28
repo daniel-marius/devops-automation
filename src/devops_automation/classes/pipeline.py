@@ -1,3 +1,5 @@
+"""Pipeline class for DevOps automation."""
+
 import logging
 from collections.abc import Callable
 
@@ -5,6 +7,8 @@ logger = logging.getLogger(__name__)
 
 
 class Pipeline:
+    """Pipeline class representing a sequence of steps for DevOps automation."""
+
     def __init__(self, name: str) -> None:
         self.name = name
         self.steps: list[Callable[[], None]] = []

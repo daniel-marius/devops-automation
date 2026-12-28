@@ -1,3 +1,5 @@
+"""DNS analyzer models for domains and DNS resolver responses."""
+
 import re
 
 from pydantic import (
@@ -8,6 +10,7 @@ from pydantic import (
     field_validator,
 )
 
+"""Regular expressions and Pydantic models for DNS domains and resolver responses."""
 DNS_LABEL_PATTERN = (
     # Matches one DNS label. It starts and ends with a letter or digit,
     # permits internal hyphens, and allows at most 63 characters.
@@ -17,6 +20,7 @@ DNS_LABEL_PATTERN = (
     r"(?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
 )
 
+"""Regular expressions for DNS labels and domains."""
 DNS_DOMAIN_PATTERN = (
     # Matches a domain made from one or more dot-separated labels.
     # Examples: "example.com", "api.example.com", "example.com."
@@ -26,11 +30,12 @@ DNS_DOMAIN_PATTERN = (
     rf"{DNS_LABEL_PATTERN}\.?$"
 )
 
+"""Compiled regular expression for DNS domain validation."""
 DNS_DOMAIN_REGEX = re.compile(DNS_DOMAIN_PATTERN)
 
 
 class Domain(BaseModel):
-    """A normalized, validated domain name with computed DNS properties."""
+    """Pydantic model representing a DNS domain with validation and computed properties."""
 
     model_config = ConfigDict(
         str_strip_whitespace=True,
@@ -42,6 +47,8 @@ class Domain(BaseModel):
     @field_validator("name")
     @classmethod
     def validate_domain(cls, value: str) -> str:
+        """Validate and normalize the domain name."""
+
         new_value: str = value.lower()
 
         # Remove trailing DNS root dot for normalization.
@@ -60,20 +67,25 @@ class Domain(BaseModel):
     @computed_field
     @property
     def labels(self) -> list[str]:
+        """Return the list of DNS labels for the domain."""
         return self.name.rstrip(".").split(".")
 
     @computed_field
     @property
     def tld(self) -> str:
+        """Return the top-level domain (TLD) of the domain."""
         return self.labels[-1]
 
     @computed_field
     @property
     def is_fqdn(self) -> bool:
+        """Return True if the domain is a fully qualified domain name (FQDN)."""
         return len(self.labels) >= 2
 
 
 class DnsResolverResponse(BaseModel):
+    """Pydantic model representing a DNS resolver response."""
+
     domain_name: str
     status: str
     time_ms: NonNegativeFloat = 0.0

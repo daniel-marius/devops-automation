@@ -1,3 +1,5 @@
+"""Define the data model for process information."""
+
 from pydantic import BaseModel, NonNegativeFloat
 
 

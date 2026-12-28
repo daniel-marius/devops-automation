@@ -2,8 +2,8 @@ import sys
 
 import pytest
 
+from devops_automation.generators.lazy_pipeline import LazyPipeline
 from devops_automation.generators.python_generators import (
-    LazyPipeline,
     LazyPipelineService,
     PipelineInterface,
 )

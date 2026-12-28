@@ -27,6 +27,7 @@ class DataPipeline[RawT, ModelT, OutputT]:
 
     def run(self, input_path: Path, output_path: Path) -> ModelT:
         """Process one file and return the parsed model."""
+
         raw_data = self.reader.read(path=input_path)
         model = self.parser.parse(raw=raw_data)
         output = self.serializer.serialize(model=model)

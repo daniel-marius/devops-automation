@@ -1,3 +1,5 @@
+"""Data pipeline for creating, listing, and removing directories."""
+
 import logging
 from pathlib import Path
 
@@ -11,6 +13,8 @@ logger: logging.Logger = logging.getLogger(__name__)
 
 
 class DataPipeline:
+    """Data pipeline for creating, listing, and removing directories."""
+
     def __init__(
         self,
         create_directory: CreateDirectoryProtocol,
@@ -22,6 +26,13 @@ class DataPipeline:
         self.remove_dir = remove_directory
 
     def run(self, src_path: Path, dst_path: Path) -> None:
+        """Run the data pipeline to create, list, and remove directories.
+
+        Parameters:
+        - src_path: The source directory path to create and remove.
+        - dst_path: The destination directory path to create and remove.
+        """
+
         # String paths preserve absolute targets while satisfying the directory helpers.
         self.create_dir.create_directory(dir_name=str(src_path))
         self.create_dir.create_directory(dir_name=str(dst_path))

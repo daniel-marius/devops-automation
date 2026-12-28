@@ -35,6 +35,7 @@ class SysLogHandler5424(logging.handlers.SysLogHandler):
 
     def format(self, record: logging.LogRecord) -> str:
         """Format a record as the VERSION-through-MSG portion of RFC 5424."""
+
         timestamp = dt.datetime.fromtimestamp(record.created).astimezone().isoformat()
         hostname = socket.gethostname() or "-"
         appname = self.appname or "-"
@@ -52,6 +53,7 @@ class SysLogHandler5424(logging.handlers.SysLogHandler):
 
 def _format_structured_data(data: object) -> str:
     """Serialize structured data and escape the three RFC-reserved characters."""
+
     if data is None:
         return "-"
     if not isinstance(data, Mapping):

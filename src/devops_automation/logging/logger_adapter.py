@@ -39,6 +39,7 @@ class StyleAdapter(logging.LoggerAdapter):
         **kwargs: object,
     ) -> None:
         """Log a brace-formatted message at the requested level."""
+
         if not self.isEnabledFor(level):
             return
 

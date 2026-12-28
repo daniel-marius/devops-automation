@@ -1,3 +1,5 @@
+"""Pydantic models for server records and file extensions."""
+
 from enum import Enum
 from ipaddress import IPv4Address
 

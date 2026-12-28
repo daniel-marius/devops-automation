@@ -1,3 +1,5 @@
+"""Securely clean old files in a directory, avoiding TOCTOU race conditions."""
+
 import logging
 import os
 import stat
@@ -48,6 +50,8 @@ def clean_old_files(
     total_bytes: int = 0
 
     def scan_directory(directory_fd: int, relative_directory: Path = Path()) -> None:
+        """Recursively scan the directory for old files and optionally delete them."""
+
         nonlocal count, total_bytes
 
         for name in os.listdir(directory_fd):

@@ -1,3 +1,5 @@
+"""Command-line interface for the HTTP checker."""
+
 import logging
 from collections.abc import Collection
 

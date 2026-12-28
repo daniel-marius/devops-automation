@@ -1,3 +1,5 @@
+"""Demonstrate various regular expression techniques in Python."""
+
 import logging
 import re
 
@@ -6,6 +8,7 @@ logger = logging.getLogger(__name__)
 
 def essential() -> None:
     """Demonstrate the difference between search and match."""
+
     line: str = "WARN: Disk usage at 91%"
     pattern: str = r"WARN"
 
@@ -15,6 +18,7 @@ def essential() -> None:
 
 def common_metachars() -> None:
     """Show dot, anchors, and character-set matching."""
+
     test: str = "Error code: E1234. cxge"
 
     logger.info("Dot matches any character: %s", re.findall(r"c..e", test))
@@ -26,6 +30,7 @@ def common_metachars() -> None:
 
 def special_chars() -> None:
     """Demonstrate shorthand character classes and quantifiers."""
+
     text: str = "The cat scattered 1024 catalogues."
 
     logger.info("Digits: %s", re.findall(r"\d+", text))
@@ -48,6 +53,7 @@ def special_chars() -> None:
 
 def greedy_non_greedy() -> None:
     """Contrast greedy and non-greedy repetition."""
+
     html: str = "<p>One</p><p>Two</p><></>"
 
     logger.info("Greedy: %s", re.findall(r"<.*>", html))
@@ -56,6 +62,7 @@ def greedy_non_greedy() -> None:
 
 def capturing_groups() -> None:
     """Extract numbered groups from a structured log entry."""
+
     log_entry: str = (
         "Ts=2023-10-27T12:00:00Z Level=ERROR User=admin Action=login_fail IP=10.0.0.5"
     )
@@ -78,6 +85,7 @@ def capturing_groups() -> None:
 
 def named_capturing_groups() -> None:
     """Extract named groups and make the result self-documenting."""
+
     log_entry: str = (
         "Ts=2023-10-27T12:00:00Z Level=ERROR User=admin Action=login_fail IP=10.0.0.5"
     )
@@ -101,6 +109,7 @@ def named_capturing_groups() -> None:
 
 def non_capturing_groups() -> None:
     """Use a non-capturing group for an optional file extension."""
+
     log_line1: str = "report.txt Status: OK"
     log_line2: str = "report Status: OK"
 
@@ -121,6 +130,7 @@ def non_capturing_groups() -> None:
 
 def back_references() -> None:
     """Find repeated words and matching HTML tags."""
+
     text: str = "This this is a test test."
     pattern_numbers: str = r"(?i)\b(\w+)\s+\1\b"
     pattern_labels: str = r"(?i)\b(?P<word>\w+)\s+(?P=word)\b"
@@ -136,6 +146,7 @@ def back_references() -> None:
 
 def find_all_matches() -> None:
     """Compare findall and finditer, including captured groups."""
+
     text: str = "Errors found: 404, 500, 403, 500. User IDs: user123, admin99."
     config: str = "timeout=60 retries=3 workers=5"
 
@@ -159,6 +170,7 @@ def find_all_matches() -> None:
 
 def splitting_strings() -> None:
     """Split delimited text, with and without delimiter capture."""
+
     data: str = "item1 , item2; item3 ,item4 ;item5"
 
     # 1. Split on comma and semi-column
@@ -180,6 +192,7 @@ def splitting_strings() -> None:
 
 def substituting_text() -> None:
     """Demonstrate basic, partial, limited, and named substitutions."""
+
     text: str = "User IDs: user123, user456, user123457689. Contact admin789 for help."
 
     # Basic substitution

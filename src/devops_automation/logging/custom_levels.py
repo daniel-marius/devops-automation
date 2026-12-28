@@ -56,6 +56,7 @@ CONFIG: Final[str] = """
 
 def filter_maker(level: str) -> Callable[[logging.LogRecord], bool]:
     """Create a log filter that accepts records up to ``level``."""
+
     numeric_level: int | None = logging.getLevelNamesMapping().get(level)
     if numeric_level is None:
         raise ValueError(f"Unknown logging level: {level}")
@@ -68,4 +69,5 @@ def filter_maker(level: str) -> Callable[[logging.LogRecord], bool]:
 
 def setup_logging() -> None:
     """Apply the application logging configuration."""
+
     logging.config.dictConfig(json.loads(CONFIG))
