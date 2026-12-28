@@ -105,7 +105,7 @@ jobs:
     with:
       check-name: Automated testing
       check-command: uv run pytest -v .
-      python-version: ${{ matrix.python-version }}
+      check-version: ${{ matrix.python-version }}
 
   # Ensure all required jobs pass before proceeding.
   ci-pass:
