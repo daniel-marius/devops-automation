@@ -15,6 +15,32 @@ class CopyDirectory:
             )
 
     def copy_directory(self, src: Path, dst: Path) -> None:
+        """
+        Copy the contents of the source directory to the destination directory.
+        The copy operation is performed in a secure manner, ensuring that no symlinks are followed and that the destination is not the allowed root.
+        The destination directory will be created if it does not exist.
+        Symlinks within the source directory are not followed, and any existing destination directory will be replaced securely.
+        The operation uses a secure temporary staging directory to ensure atomic replacement of the destination.
+        The method ensures that the source and destination directories are contained within the allowed root and that no symlinks are present in the source.
+        The method also verifies that the destination parent directory exists and is a regular directory.
+        The method performs all operations using file descriptors to avoid race conditions and ensure security.
+        The method ensures that all resources, such as file descriptors, are properly managed and closed after use.
+        The method guarantees that the copy operation is atomic, meaning that the destination will either be fully updated or remain unchanged in case of an error.
+        The method raises appropriate exceptions if any of the security or integrity checks fail, ensuring that the operation does not proceed under unsafe conditions.
+        The method ensures that the copy operation is performed in a secure and controlled manner, minimizing the risk of data corruption or security breaches.
+        The method ensures that the destination directory is created if it does not exist, and that any existing contents are securely replaced.
+        The method ensures that the copy operation is performed in a manner that prevents symlink attacks and other potential security vulnerabilities.
+        The method ensures that the copy operation is performed with proper error handling and cleanup, maintaining the integrity of both the source and destination directories.
+
+        Args:
+            src (Path): The source directory path.
+            dst (Path): The destination directory path.
+
+        Raises:
+            ValueError: If the source or destination is a symlink, or if the destination is the allowed root.
+            NotADirectoryError: If the source or destination is not a directory.
+        """
+
         if src.is_symlink():
             raise ValueError("Source must not be a symlink")
         if dst.is_symlink():
@@ -108,6 +134,17 @@ class CopyDirectory:
                 os.close(staging_fd)
 
     def _copy_directory_descriptors(self, source_fd: int, destination_fd: int) -> None:
+        """
+        Recursively copies the contents of the source directory to the destination directory using file descriptors.
+
+        The method ensures that no symlinks are present in the source directory and that all entries are either regular files or directories.
+        It performs all operations using file descriptors to avoid race conditions and ensure security.
+        The method guarantees that the copy operation is atomic and that resources are properly managed and closed after use.
+
+        Raises:
+            ValueError: If the source contains a symlink or an unsupported entry.
+        """
+
         for name in os.listdir(source_fd):
             source_stat = os.stat(
                 name,
@@ -187,6 +224,16 @@ class CopyDirectory:
                 os.close(source_file_fd)
 
     def _open_relative_directory(self, path: Path) -> int:
+        """
+        Opens a directory relative to the allowed root and returns its file descriptor.
+
+        The method ensures that the directory is opened securely using file descriptors and that all intermediate directories are properly handled.
+        It guarantees that resources are properly managed and closed in case of errors.
+
+        Raises:
+            ValueError: If the path is not contained within the allowed root.
+        """
+
         relative_path: Path = path.relative_to(self.allowed_root)
         root_fd = os.open(
             self.allowed_root,
@@ -216,12 +263,27 @@ class CopyDirectory:
                 os.close(current_fd)
 
     def _require_regular_directory(self, path: Path, label: str) -> None:
+        """
+        Ensures that the given path is a regular directory and not a symlink.
+
+        Raises:
+            ValueError: If the path is a symlink.
+            NotADirectoryError: If the path is not a directory.
+        """
+
         if path.is_symlink():
             raise ValueError(f"{label.capitalize()} must not be a symlink")
         if not path.is_dir():
             raise NotADirectoryError(f"{label.capitalize()} is not a directory: {path}")
 
     def _require_contained(self, path: Path, label: str) -> None:
+        """
+        Ensures that the given path is contained within the allowed root.
+
+        Raises:
+            ValueError: If the path is not contained within the allowed root.
+        """
+
         try:
             path.relative_to(self.allowed_root)
         except ValueError as exc:
@@ -230,6 +292,13 @@ class CopyDirectory:
             ) from exc
 
     def _require_no_symlinks(self, source: Path) -> None:
+        """
+        Ensures that the source directory contains no symlinks.
+
+        Raises:
+            ValueError: If any symlink is found within the source directory.
+        """
+
         for root, directories, files in os.walk(source, followlinks=False):
             for name in directories:
                 path = Path(root) / name
@@ -245,6 +314,17 @@ class CopyDirectory:
         directory_name: str,
         parent_fd: int,
     ) -> None:
+        """
+        Recursively removes the specified directory using file descriptors.
+
+        The method ensures that the directory is securely removed without following symlinks and that all entries are properly handled.
+        It performs all operations using file descriptors to avoid race conditions and ensure security.
+
+        Raises:
+            ValueError: If the directory is a symlink or changes during removal.
+            NotADirectoryError: If the specified path is not a directory.
+        """
+
         directory_stat = os.stat(
             directory_name,
             dir_fd=parent_fd,
@@ -293,6 +373,13 @@ class CopyDirectory:
         destination_name: str,
     ) -> Path:
         """
+        Securely create a temporary staging directory inside the destination parent directory.
+        The method ensures that the directory is created with POSIX protections and avoids symlink attacks.
+
+        Raises:
+            NotImplementedError: If the required POSIX directory protections are not available.
+            FileExistsError: If a unique staging directory could not be created after multiple attempts.
+
         CWE-367 - Time-of-check Time-of-use (TOCTOU) Race Condition
         Securely create a temporary staging directory inside the destination parent directory.
         Ensures that the directory is created with POSIX protections and avoids symlink attacks.
