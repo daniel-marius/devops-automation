@@ -1,3 +1,5 @@
+"""HTTP checker implementation for validating and sending requests to URLs."""
+
 import http.client
 import logging
 import socket
@@ -15,13 +17,6 @@ from devops_automation.http_checker.helper_methods import (
 from devops_automation.http_checker.models import HttpResult
 
 logger = logging.getLogger(__name__)
-
-# Backward-compatible private names used by existing callers and tests.
-# Keeping these aliases in the checker module avoids breaking imports while
-# the implementation remains separated into helper methods.
-_sanitize_url = sanitize_url
-_validate_url = validate_url
-_send_http_request = send_http_request
 
 
 def check_urls(
@@ -85,8 +80,8 @@ def check_urls(
                 # Resolve and validate again for every hop.  This is necessary
                 # because redirects can change both the hostname and its IP
                 # addresses, including from public to private networks.
-                hostname, address, port = _validate_url(url=current_url)
-                response: HttpResult = _send_http_request(
+                hostname, address, port = validate_url(url=current_url)
+                response: HttpResult = send_http_request(
                     url=current_url,
                     hostname=hostname,
                     address=address,
@@ -118,7 +113,7 @@ def check_urls(
                     redirect_url: str = urljoin(base=current_url, url=location)
 
                     # Re-run validation before the next connection attempt.
-                    _validate_url(url=redirect_url)
+                    validate_url(url=redirect_url)
 
                 except (ValueError, UnsafeUrlError) as err:
                     raise UnsafeUrlError("Invalid redirect URL") from err

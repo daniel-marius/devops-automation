@@ -13,10 +13,12 @@ class ServerJsonFile(FileReadWrite[list[Server], Sequence[Server]]):
     @property
     def file_extension(self) -> FileExtensionEnum:
         """Return the JSON suffix."""
+
         return FileExtensionEnum.JSON
 
     def parse(self, content: str) -> list[Server]:
         """Parse a JSON array and validate each item as a server."""
+
         records = json.loads(content)
         if not isinstance(records, list):
             raise TypeError("JSON root must be an array of servers")
@@ -24,5 +26,6 @@ class ServerJsonFile(FileReadWrite[list[Server], Sequence[Server]]):
 
     def serialize(self, data: Sequence[Server]) -> str:
         """Serialize server models as a readable JSON array."""
+
         records = [server.model_dump(mode="json") for server in data]
         return json.dumps(records, indent=2)

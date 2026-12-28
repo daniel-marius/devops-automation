@@ -1,3 +1,5 @@
+"""Helper methods for the HTTP checker."""
+
 import http.client
 import re
 import socket
@@ -20,6 +22,7 @@ MAX_TIMEOUT = 300
 
 def create_tls_context() -> ssl.SSLContext:
     """Create an HTTPS context that rejects legacy TLS protocol versions."""
+
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.maximum_version = ssl.TLSVersion.TLSv1_3
@@ -73,6 +76,7 @@ def sanitize_terminal_output(value: str) -> str:
            Input:  "https://example.com - OK"
            Output: "https://example.com - OK"
     """
+
     new_value: str = re.sub(
         pattern=r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])",
         repl="",
@@ -290,6 +294,7 @@ def send_http_request(
 
 def validate_timeout(timeout: object) -> int:
     """Validate and normalize a request timeout."""
+
     if isinstance(timeout, bool) or not isinstance(timeout, int):
         raise UnsafeUrlError("Timeout must be an integer")
     if not MIN_TIMEOUT <= timeout <= MAX_TIMEOUT:

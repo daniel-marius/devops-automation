@@ -1,3 +1,5 @@
+"""Main entry point for the process monitoring and reporting application."""
+
 import logging
 
 from devops_automation.interaction_with_os.processes.collect_processes import (

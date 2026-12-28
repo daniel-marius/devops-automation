@@ -12,6 +12,7 @@ class LoggerWriter:
 
     def write(self, message: str) -> None:
         """Log a message unless it is only a newline."""
+
         if message != "\n":
             self.logger.log(self.level, message)
 

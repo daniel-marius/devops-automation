@@ -1,9 +1,13 @@
+"""Disk space analyzer to find the largest files in a directory."""
+
 import heapq
 import os
 from pathlib import Path
 
 
 def format_size(size: float) -> str:
+    """Format a file size in bytes into a human-readable string."""
+
     for unit in ["B", "KB", "MB", "GB"]:
         # Convert in 1024-byte steps until the value fits the current unit.
         if size < 1024:
@@ -16,10 +20,19 @@ def find_largest(
     folder: str | os.PathLike[str],
     limit: int,
 ) -> tuple[list[tuple[int, str]], int, int]:
+    """Recursively scan a directory and find the largest files.
+
+    Parameters:
+    - folder: The directory path to scan.
+    - limit: The maximum number of largest files to retain.
+
+    Returns:
+    - A tuple containing:
+      - A list of tuples (size, path) of the largest files, sorted largest-first.
+      - The total number of files scanned.
+      - The total number of errors encountered.
     """
-    Function that recursively scans a directory and finds the largest files,
-    keeping only the top limit files in a min-heap.
-    """
+
     # bool is an int subclass, but it is not a meaningful result limit.
     if isinstance(limit, bool) or not isinstance(limit, int):
         raise TypeError("limit must be an integer")

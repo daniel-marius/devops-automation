@@ -18,10 +18,12 @@ class Container:
         singleton: bool = False,
     ) -> None:
         """Register a zero-argument provider under ``name``."""
+
         self._providers[name] = (provider, singleton)
 
     def resolve(self, name: str) -> Any:
         """Build or retrieve the provider registered under ``name``."""
+
         if name in self._singletons:
             return self._singletons[name]
 

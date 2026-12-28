@@ -1,9 +1,6 @@
 import logging
 from pathlib import Path
 
-from devops_automation.interaction_with_os.filesystem.copy_directory import (
-    CopyDirectory,
-)
 from devops_automation.interaction_with_os.filesystem.create_directory import (
     CreateDirectory,
 )
@@ -20,7 +17,7 @@ from devops_automation.interaction_with_os.filesystem.remove_directory import (
 LOGGER_NAME = "devops_automation.interaction_with_os.filesystem.data_pipeline"
 
 
-def test_data_pipeline_creates_copies_and_removes_directories(
+def test_data_pipeline_creates_lists_and_removes_directories(
     tmp_path: Path,
     monkeypatch,
     caplog,
@@ -30,7 +27,6 @@ def test_data_pipeline_creates_copies_and_removes_directories(
     source = tmp_path / "source"
     destination = tmp_path / "destination"
     pipeline = DataPipeline(
-        copy_directory=CopyDirectory(tmp_path),
         create_directory=CreateDirectory(),
         list_directories=ListDirectories(),
         remove_directory=RemoveDirectory(),

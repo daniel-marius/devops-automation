@@ -75,22 +75,22 @@ def test_validate_timeout_rejects_invalid_values(timeout: object) -> None:
         ("https://example.com:70000", "Invalid URL"),
     ],
 )
-def test_validate_url_rejects_invalid_urls(url: str, message: str) -> None:
+def testvalidate_url_rejects_invalid_urls(url: str, message: str) -> None:
     with pytest.raises(UnsafeUrlError, match=message):
         validate_url(url)
 
 
-def test_validate_url_rejects_control_characters() -> None:
+def testvalidate_url_rejects_control_characters() -> None:
     with pytest.raises(UnsafeUrlError, match="control"):
         validate_url("https://example.com/\r\nInjected")
 
 
-def test_validate_url_rejects_zone_identifier() -> None:
+def testvalidate_url_rejects_zone_identifier() -> None:
     with pytest.raises(UnsafeUrlError, match="Zone"):
         validate_url("http://[fe80::1%25eth0]")
 
 
-def test_validate_url_uses_direct_public_ip() -> None:
+def testvalidate_url_uses_direct_public_ip() -> None:
     hostname, address, port = validate_url("https://93.184.216.34:8443/path")
 
     assert hostname == "93.184.216.34"
@@ -98,7 +98,7 @@ def test_validate_url_uses_direct_public_ip() -> None:
     assert port == 8443
 
 
-def test_validate_url_rejects_empty_dns_result(mocker: MockerFixture) -> None:
+def testvalidate_url_rejects_empty_dns_result(mocker: MockerFixture) -> None:
     mocker.patch(
         "devops_automation.http_checker.helper_methods.socket.getaddrinfo",
         return_value=[],
@@ -108,7 +108,7 @@ def test_validate_url_rejects_empty_dns_result(mocker: MockerFixture) -> None:
         validate_url("https://www.example.com")
 
 
-def test_validate_url_rejects_private_dns_answer(mocker: MockerFixture) -> None:
+def testvalidate_url_rejects_private_dns_answer(mocker: MockerFixture) -> None:
     mocker.patch(
         "devops_automation.http_checker.helper_methods.socket.getaddrinfo",
         return_value=[
@@ -126,7 +126,7 @@ def test_validate_url_rejects_private_dns_answer(mocker: MockerFixture) -> None:
         validate_url("https://www.example.com")
 
 
-def test_send_http_request_builds_http_request(mocker: MockerFixture) -> None:
+def testsend_http_request_builds_http_request(mocker: MockerFixture) -> None:
     connection = mocker.patch(
         "devops_automation.http_checker.helper_methods.http.client.HTTPConnection"
     ).return_value
@@ -155,7 +155,7 @@ def test_send_http_request_builds_http_request(mocker: MockerFixture) -> None:
     assert result.headers == {"x-test": "value"}
 
 
-def test_send_http_request_rejects_private_address() -> None:
+def testsend_http_request_rejects_private_address() -> None:
     with pytest.raises(UnsafeUrlError, match="publicly routable"):
         send_http_request(
             url="http://www.example.com",

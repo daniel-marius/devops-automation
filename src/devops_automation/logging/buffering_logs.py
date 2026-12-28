@@ -23,6 +23,7 @@ def log_if_errors(
     capacity: int | None = None,
 ) -> Callable[[Callable[P, T]], Callable[P, T]]:
     """Buffer successful-call logs and emit them when an error is logged."""
+
     if target_handler is None:
         target_handler = logging.StreamHandler()
     target = target_handler
@@ -30,21 +31,24 @@ def log_if_errors(
     configured_capacity = 100 if capacity is None else capacity
 
     def decorator(fn: Callable[P, T]) -> Callable[P, T]:
+        """Decorator that buffers logs until an error occurs."""
+
         @wraps(fn)
         def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
-            handler = MemoryHandler(
+            """Wrapper that buffers logs until an error occurs."""
+            handler: MemoryHandler = MemoryHandler(
                 capacity=configured_capacity,
                 flushLevel=configured_flush_level,
                 target=target,
             )
-            logger.addHandler(handler)
+            logger.addHandler(hdlr=handler)
             try:
                 return fn(*args, **kwargs)
             except Exception:
                 logger.exception("Call failed")
                 raise
             finally:
-                logger.removeHandler(handler)
+                logger.removeHandler(hdlr=handler)
                 if handler.lock is not None:
                     with handler.lock:
                         handler.buffer.clear()
@@ -59,11 +63,13 @@ def log_if_errors(
 
 def write_line(text: object) -> None:
     """Write a diagnostic line to stderr."""
+
     sys.stderr.write(f"{text}\n")
 
 
 def foo(fail: bool = False) -> bool:
     """Emit sample records and optionally raise an error level record."""
+
     write_line("about to log at DEBUG ...")
     logger.debug("Actually logged at DEBUG")
     write_line("about to log at INFO ...")

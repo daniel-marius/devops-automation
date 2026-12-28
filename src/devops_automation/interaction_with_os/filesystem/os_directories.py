@@ -1,3 +1,5 @@
+"""Manage OS directories with secure operations and logging."""
+
 import logging
 import os
 import stat
@@ -16,6 +18,8 @@ class Action(str, Enum):
 
 
 class OsDirectories:
+    """Class to manage OS directories with secure operations and logging."""
+
     def __init__(self, allowed_root: Path | None = None) -> None:
         root = allowed_root if allowed_root is not None else Path.cwd()
         if root.is_symlink():
@@ -34,6 +38,16 @@ class OsDirectories:
         dir_path: str | os.PathLike[str],
         action: Action = Action.CREATE,
     ) -> None:
+        """Create or change the current working directory securely.
+
+        Parameters:
+        - dir_path: The directory path to create or change to.
+        - action: The action to perform (CREATE or CHANGE).
+
+        Raises:
+        - ValueError: If the action is invalid.
+        """
+
         if action == Action.CREATE:
             logger.info("\nBefore creation: ")
             self.traverse(path=os.path.dirname(dir_path))
@@ -56,6 +70,17 @@ class OsDirectories:
         action: Action = Action.DELETE,
         new_name: str = "rename.txt",
     ) -> None:
+        """Rename or delete a file securely.
+
+        Parameters:
+        - file_path: The path to the file to rename or delete.
+        - action: The action to perform (DELETE or RENAME).
+        - new_name: The new name for the file if renaming.
+
+        Raises:
+        - ValueError: If the action is invalid or the new name is not a plain filename.
+        """
+
         try:
             source = self._contained_file(file_path=file_path)
         except FileNotFoundError:
@@ -103,6 +128,7 @@ class OsDirectories:
         Securely traverse the directory, avoiding symbolic links to prevent improper link resolution.
         Logs the files and directories encountered.
         """
+
         directory: Path = Path(path).resolve(strict=True)
 
         if not directory.is_dir():
@@ -142,6 +168,18 @@ class OsDirectories:
                     logger.info("%s", entry.path)
 
     def _contained_file(self, file_path: str | os.PathLike[str]) -> Path:
+        """Ensure the file path is contained within the allowed root and is a regular file.
+
+        Parameters:
+        - file_path: The path to the file to check.
+
+        Returns:
+        - The resolved Path object of the file.
+
+        Raises:
+        - ValueError: If the file path is a symlink, not a regular file, or outside the allowed root.
+        """
+
         path: Path = Path(file_path)
         if path.is_symlink():
             raise ValueError("File path must not be a symlink")
@@ -167,6 +205,7 @@ class OsDirectories:
         This method securely removes a file by ensuring it is within the allowed root
         and by using file descriptors to avoid TOCTOU race conditions.
         """
+
         root_fd: int = os.open(
             self.allowed_root,
             os.O_RDONLY | os.O_DIRECTORY,

@@ -1,3 +1,5 @@
+"""Custom exceptions and example functions for automation scripts."""
+
 import logging
 from typing import NoReturn
 
@@ -25,10 +27,6 @@ class ConfigValueError(ValueError):
         self.invalid_value = invalid_value
         full_message = f"{message} for key '{key_name}': received '{invalid_value}'"
         super().__init__(full_message)
-
-
-class UnsafeUrlError(ValueError):
-    """Raised when a URL is malformed or targets a non-public destination."""
 
 
 class DeploymentError(Exception):
@@ -65,7 +63,13 @@ class RateLimitExceededError(Exception):
     """Raised when a decorated function exceeds its configured call limit."""
 
 
+class UnsafeUrlError(ValueError):
+    """Raised when a URL is malformed or targets a non-public destination."""
+
+
 def deploy_application(environment: str, package_name: str) -> None:
+    """Deploy an application to the specified environment with the given package."""
+
     allowed_environments: list[str] = ["staging", "production"]
     if environment not in allowed_environments:
         raise InvalidEnvironmentError(environment, allowed_environments)
@@ -88,10 +92,14 @@ def deploy_application(environment: str, package_name: str) -> None:
 
 
 def process_file(filepath: str) -> NoReturn:
+    """Process a file at the given filepath, raising an error if processing fails."""
+
     raise FileProcessingError(f"Failed to process file at path {filepath}:")
 
 
 def config_value_error_example() -> None:
+    """Example function demonstrating handling of a configuration value error."""
+
     try:
         config_value = "invalid_value"
         raise ConfigValueError("example_key", config_value)
@@ -100,6 +108,8 @@ def config_value_error_example() -> None:
 
 
 def process_not_found() -> None:
+    """Demonstrate handling of a file not found scenario."""
+
     try:
         process_file("nonexistent.csv")
     except FileProcessingError as e:

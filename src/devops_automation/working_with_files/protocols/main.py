@@ -31,6 +31,7 @@ OUTPUT_PATH = DATA_DIRECTORY / "servers_protocols.yaml"
 
 def create_container() -> Container:
     """Register every available file-processing stage."""
+
     container: Container = Container()
     container.register("csv_reader", ServerCsvFileReader, singleton=True)
     container.register("csv_parser", ServerCsvFileParser, singleton=True)
@@ -51,6 +52,7 @@ def create_csv_to_yaml_pipeline(
     container: Container,
 ) -> DataPipeline[str, list[Server], str]:
     """Compose the registered CSV input and YAML output stages."""
+
     return DataPipeline(
         reader=container.resolve("csv_reader"),
         parser=container.resolve("csv_parser"),
@@ -61,10 +63,11 @@ def create_csv_to_yaml_pipeline(
 
 def main() -> None:
     """Run the registered CSV-to-YAML pipeline."""
+
     pipeline: DataPipeline[str, list[Server], str] = create_csv_to_yaml_pipeline(
-        create_container()
+        container=create_container(),
     )
-    pipeline.run(INPUT_PATH, OUTPUT_PATH)
+    pipeline.run(input_path=INPUT_PATH, output_path=OUTPUT_PATH)
 
 
 if __name__ == "__main__":

@@ -24,6 +24,8 @@ class LoggingContext:
         self.old_level: int | None = None
 
     def __enter__(self) -> Self:
+        """Enter the logging context, applying the temporary level and handler."""
+
         if self.level is not None:
             self.old_level = self.logger.level
             self.logger.setLevel(self.level)
@@ -37,6 +39,8 @@ class LoggingContext:
         exc: BaseException | None,
         tb: TracebackType | None,
     ) -> bool:
+        """Exit the logging context, restoring the original level and removing the handler."""
+
         if self.level is not None and self.old_level is not None:
             self.logger.setLevel(self.old_level)
         if self.handler is not None:

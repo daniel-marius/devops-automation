@@ -1,9 +1,13 @@
+"""Docker manager class for DevOps automation."""
+
 import logging
 
 logger = logging.getLogger(__name__)
 
 
 class DockerManager:
+    """Docker manager class for handling Docker images and containers."""
+
     def __init__(self, image: str) -> None:
         self.image = image
 

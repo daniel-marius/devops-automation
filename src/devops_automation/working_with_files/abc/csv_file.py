@@ -16,15 +16,18 @@ class ServerCsvFile(FileReadWrite[list[Server], Sequence[Server]]):
     @property
     def file_extension(self) -> FileExtensionEnum:
         """Return the CSV suffix."""
+
         return FileExtensionEnum.CSV
 
     def parse(self, content: str) -> list[Server]:
         """Parse CSV text into validated server models."""
+
         reader = csv.DictReader(io.StringIO(initial_value=content, newline=""))
         return [self._server_from_raw(raw=row) for row in reader]
 
     def serialize(self, data: Sequence[Server]) -> str:
         """Serialize server models into CSV text."""
+
         rows: list[dict[str, str]] = [
             self._server_to_raw(server=server) for server in data
         ]
@@ -41,6 +44,7 @@ class ServerCsvFile(FileReadWrite[list[Server], Sequence[Server]]):
     @classmethod
     def _server_from_raw(cls, raw: Mapping[str, str]) -> Server:
         """Validate one CSV row and map its comma-separated tags."""
+
         tag_values = [value.strip() for value in raw["tags"].split(",")]
         tags = dict(zip(cls._tag_headers, tag_values, strict=False))
         return Server.model_validate(
@@ -56,6 +60,7 @@ class ServerCsvFile(FileReadWrite[list[Server], Sequence[Server]]):
     @staticmethod
     def _server_to_raw(server: Server) -> dict[str, str]:
         """Convert a server model to CSV-compatible string values."""
+
         return {
             "hostname": server.hostname,
             "ip_address": str(server.ip_address),

@@ -1,3 +1,5 @@
+"""Demonstrate interaction with environment variables in the OS."""
+
 import logging
 import os
 import subprocess
@@ -13,6 +15,7 @@ def demonstrate_environment_variables(
     argv: Sequence[str] | None = None,
 ) -> None:
     """Show inherited, modified, child-process, and restored environment values."""
+
     del argv  # Kept explicit for a conventional script entry point.
     original_value: str | None = os.environ.get(VARIABLE_NAME)
     logger.info("Initial %s: %s", VARIABLE_NAME, original_value)

@@ -1,3 +1,5 @@
+"""Custom context managers for exception handling and directory management."""
+
 import logging
 import os
 from contextlib import contextmanager
@@ -8,6 +10,7 @@ logger = logging.getLogger(__name__)
 @contextmanager
 def change_directory(new_directory: str):
     """Context manager to temporarily change the working directory."""
+
     original_directory = os.getcwd()
     try:
         logger.info(f"Changing directory from {original_directory} to {new_directory}")

@@ -18,6 +18,7 @@ class JsonFileReader:
 
     def read(self, path: Path) -> str:
         """Read a JSON file after validating its suffix."""
+
         return read_text_file(path=path, extension=JSON_EXTENSION)
 
 
@@ -29,6 +30,7 @@ class JsonFileParser:
 
     def parse(self, raw: str) -> list[Server]:
         """Validate raw JSON records as server models."""
+
         return self._codec.parse(content=raw)
 
 
@@ -40,6 +42,7 @@ class JsonFileSerializer:
 
     def serialize(self, model: list[Server]) -> str:
         """Serialize server models as JSON text."""
+
         return self._codec.serialize(data=model)
 
 
@@ -48,4 +51,5 @@ class JsonFileWriter:
 
     def write(self, path: Path, output: str) -> None:
         """Write JSON text after validating the destination suffix."""
+
         write_text_file(path=path, content=output, extension=JSON_EXTENSION)

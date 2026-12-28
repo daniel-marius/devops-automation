@@ -6,7 +6,9 @@ from devops_automation.classes.pipeline import Pipeline
 from devops_automation.classes.server import Server
 
 
-def main():
+def main() -> None:
+    """Main entry point for the DevOps automation script."""
+
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
     server: Server = Server(name="web-server", ip=IPv4Address("192.168.1.10"))

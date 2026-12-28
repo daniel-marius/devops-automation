@@ -1,3 +1,5 @@
+"""Server class for DevOps automation."""
+
 import logging
 from ipaddress import IPv4Address
 
@@ -5,6 +7,8 @@ logger = logging.getLogger(__name__)
 
 
 class Server:
+    """Server class representing a remote server."""
+
     def __init__(self, name: str, ip: IPv4Address) -> None:
         self.name = name
         self.ip = ip

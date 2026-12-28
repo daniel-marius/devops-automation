@@ -1,3 +1,5 @@
+"""Interaction with OS subprocesses."""
+
 import argparse
 import logging
 import os
@@ -11,6 +13,8 @@ logger = logging.getLogger(__name__)
 
 
 def _validate_port(port: int) -> None:
+    """Validate that the port number is within the valid TCP range."""
+
     if not 1 <= port <= 65535:
         raise ValueError("Port must be between 1 and 65535")
 
@@ -18,7 +22,7 @@ def _validate_port(port: int) -> None:
 def listening_processes_by_port(port: int) -> list[int]:
     """Return PIDs listening for TCP connections on the port."""
 
-    _validate_port(port)
+    _validate_port(port=port)
     result = subprocess.run(
         [
             "lsof",
@@ -111,7 +115,7 @@ def freeport(
 ) -> None:
     """Find and optionally terminate processes listening on a TCP port."""
 
-    _validate_port(port)
+    _validate_port(port=port)
 
     if shutil.which("lsof") is None:
         raise RuntimeError("lsof is not installed or not in PATH")
@@ -130,7 +134,7 @@ def freeport(
         logger.info("Simulation mode: no processes were terminated.")
         return
 
-    remaining = terminate_processes(pids, force=force)
+    remaining = terminate_processes(pids=pids, force=force)
 
     if remaining:
         logger.info("Processes still running: %s", remaining)

@@ -1,3 +1,5 @@
+"""FastAPI application for DevOps automation."""
+
 from fastapi import FastAPI
 
 app: FastAPI = FastAPI()

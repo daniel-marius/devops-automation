@@ -32,7 +32,7 @@ def public_dns(mocker: MockerFixture) -> None:
 
 def test_check_urls_success(mocker: MockerFixture) -> None:
     mock_send = mocker.patch(
-        "devops_automation.http_checker.checker._send_http_request",
+        "devops_automation.http_checker.checker.send_http_request",
         return_value=HttpResult(status_code=200, reason="OK", headers={}),
     )
 
@@ -52,7 +52,7 @@ def test_check_urls_success(mocker: MockerFixture) -> None:
 
 def test_check_urls_client_error(mocker: MockerFixture) -> None:
     mock_send = mocker.patch(
-        "devops_automation.http_checker.checker._send_http_request",
+        "devops_automation.http_checker.checker.send_http_request",
         return_value=HttpResult(
             status_code=404,
             reason="Not Found",
@@ -87,7 +87,7 @@ def test_check_urls_request_exceptions(
     expected_status: str,
 ) -> None:
     mock_send = mocker.patch(
-        "devops_automation.http_checker.checker._send_http_request",
+        "devops_automation.http_checker.checker.send_http_request",
         side_effect=error_exception,
     )
 
@@ -106,7 +106,7 @@ def test_check_urls_request_exceptions(
 
 def test_check_urls_with_multiple_urls(mocker: MockerFixture):
     mock_send = mocker.patch(
-        "devops_automation.http_checker.checker._send_http_request",
+        "devops_automation.http_checker.checker.send_http_request",
         side_effect=[
             HttpResult(status_code=200, reason="OK", headers={}),
             TimeoutError("Simulated timeout"),
@@ -135,7 +135,7 @@ def test_check_urls_empty_list():
 
 def test_check_urls_custom_timeout(mocker: MockerFixture):
     mock_send = mocker.patch(
-        "devops_automation.http_checker.checker._send_http_request",
+        "devops_automation.http_checker.checker.send_http_request",
         return_value=HttpResult(status_code=200, reason="OK", headers={}),
     )
 
@@ -155,7 +155,7 @@ def test_check_urls_custom_timeout(mocker: MockerFixture):
 
 def test_check_urls_sanitizes_server_reason(mocker: MockerFixture) -> None:
     mock_send = mocker.patch(
-        "devops_automation.http_checker.checker._send_http_request",
+        "devops_automation.http_checker.checker.send_http_request",
         return_value=HttpResult(
             status_code=500,
             reason="Server\x1b[31m Error\r\nInjected",
@@ -171,9 +171,7 @@ def test_check_urls_sanitizes_server_reason(mocker: MockerFixture) -> None:
 
 
 def test_check_urls_rejects_invalid_timeout(mocker: MockerFixture) -> None:
-    mock_send = mocker.patch(
-        "devops_automation.http_checker.checker._send_http_request"
-    )
+    mock_send = mocker.patch("devops_automation.http_checker.checker.send_http_request")
     url = "https://www.example.com"
 
     results = check_urls([url], timeout=-1)
@@ -196,9 +194,7 @@ def test_check_urls_blocks_unsafe_urls(
     mocker: MockerFixture,
     url: str,
 ) -> None:
-    mock_send = mocker.patch(
-        "devops_automation.http_checker.checker._send_http_request"
-    )
+    mock_send = mocker.patch("devops_automation.http_checker.checker.send_http_request")
 
     results = check_urls([url])
 
@@ -210,7 +206,7 @@ def test_check_urls_blocks_redirect_to_private_address(
     mocker: MockerFixture,
 ) -> None:
     mock_send = mocker.patch(
-        "devops_automation.http_checker.checker._send_http_request",
+        "devops_automation.http_checker.checker.send_http_request",
         return_value=HttpResult(
             status_code=302,
             reason="Found",
@@ -247,7 +243,7 @@ def test__sanitize_url_redacts_credentials_and_sensitive_parameters() -> None:
     )
 
 
-def test_validate_url_returns_resolved_address_for_pinned_request(
+def testvalidate_url_returns_resolved_address_for_pinned_request(
     mocker: MockerFixture,
 ) -> None:
     getaddrinfo = mocker.patch(
@@ -275,7 +271,7 @@ def test_validate_url_returns_resolved_address_for_pinned_request(
     )
 
 
-def test_send_http_request_bounds_response_body(mocker: MockerFixture) -> None:
+def testsend_http_request_bounds_response_body(mocker: MockerFixture) -> None:
     connection = mocker.patch(
         "devops_automation.http_checker.helper_methods.http.client.HTTPConnection"
     ).return_value
