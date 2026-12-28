@@ -1,4 +1,5 @@
 import socket
+import ssl
 
 import pytest
 from pytest_mock import MockerFixture
@@ -6,12 +7,22 @@ from pytest_mock import MockerFixture
 from devops_automation.exception_handling.exceptions import UnsafeUrlError
 from devops_automation.http_checker.helper_methods import (
     MAX_RESPONSE_BODY_SIZE,
+    create_tls_context,
     sanitize_terminal_output,
     sanitize_url,
     send_http_request,
     validate_timeout,
     validate_url,
 )
+
+
+def test_create_tls_context_requires_modern_tls() -> None:
+    context = create_tls_context()
+
+    assert context.minimum_version == ssl.TLSVersion.TLSv1_2
+    assert context.maximum_version == ssl.TLSVersion.TLSv1_3
+    assert context.check_hostname is True
+    assert context.verify_mode == ssl.CERT_REQUIRED
 
 
 @pytest.mark.parametrize(

@@ -18,6 +18,17 @@ MIN_TIMEOUT = 1
 MAX_TIMEOUT = 300
 
 
+def create_tls_context() -> ssl.SSLContext:
+    """Create an HTTPS context that rejects legacy TLS protocol versions."""
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.maximum_version = ssl.TLSVersion.TLSv1_3
+    context.check_hostname = True
+    context.verify_mode = ssl.CERT_REQUIRED
+    context.load_default_certs(purpose=ssl.Purpose.SERVER_AUTH)
+    return context
+
+
 def sanitize_terminal_output(value: str) -> str:
     """
     Remove ANSI escape sequences and terminal control characters
@@ -237,7 +248,7 @@ def send_http_request(
         host_header = f"{hostname}:{port}"
 
     if parsed.scheme == "https":
-        context: ssl.SSLContext = ssl.create_default_context()
+        context: ssl.SSLContext = create_tls_context()
         # This pinned connection prevents DNS resolution from changing between
         # validation and socket connection (DNS rebinding).
         connection = PinningHTTPSConnection(

@@ -118,6 +118,8 @@ Together these boundaries address multiple classes of risk:
   checker from acting as a proxy to internal services or link-local metadata.
 - **DNS rebinding:** HTTPS connections are pinned to the address selected after
   validation while TLS still verifies the original domain name.
+- **TLS hardening:** HTTPS contexts require TLS 1.2 or TLS 1.3, certificate
+  verification, and hostname verification.
 - **Credential disclosure:** URL credentials and common sensitive query values
   are removed before logging or terminal display.
 - **CWE-150 terminal escape injection:** ANSI and control characters are
