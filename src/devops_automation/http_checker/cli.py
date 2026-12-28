@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 @click.option(
     "--timeout",
     default=5,
-    type=int,
+    type=click.IntRange(min=1, max=300),
     help="Timeout in seconds for each request.",
 )
 @click.option("--verbose", "-v", is_flag=True, help="Enable debug logging.")

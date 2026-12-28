@@ -1,3 +1,4 @@
+import pytest
 from click.testing import CliRunner
 from pytest_mock import MockerFixture
 
@@ -45,3 +46,12 @@ def test_main_timeout_option(mocker: MockerFixture) -> None:
     assert "--- Results ---" in result.output
     assert url in result.output
     assert "TIMEOUT" in result.output
+
+
+@pytest.mark.parametrize("timeout", ["0", "-1", "301"])
+def test_main_rejects_out_of_range_timeout(timeout: str) -> None:
+    runner = CliRunner()
+    result = runner.invoke(main, ["https://www.example.com", "--timeout", timeout])
+
+    assert result.exit_code != 0
+    assert "Invalid value for '--timeout'" in result.output

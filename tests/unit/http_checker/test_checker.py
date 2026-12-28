@@ -150,6 +150,18 @@ def test_check_urls_custom_timeout(mocker: MockerFixture):
     assert results[urls[0]] == "200 OK"
 
 
+def test_check_urls_rejects_invalid_timeout(mocker: MockerFixture) -> None:
+    mock_send = mocker.patch(
+        "devops_automation.http_checker.checker._send_http_request"
+    )
+    url = "https://www.example.com"
+
+    results = check_urls([url], timeout=-1)
+
+    assert results[url].startswith("BLOCKED:")
+    mock_send.assert_not_called()
+
+
 @pytest.mark.parametrize(
     "url",
     [

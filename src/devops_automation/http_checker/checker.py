@@ -8,6 +8,7 @@ from devops_automation.exception_handling.exceptions import UnsafeUrlError
 from devops_automation.http_checker.helper_methods import (
     sanitize_url,
     send_http_request,
+    validate_timeout,
     validate_url,
 )
 from devops_automation.http_checker.models import HttpResult
@@ -58,6 +59,12 @@ def check_urls(
         None: Expected validation and network exceptions are converted into
             result status strings so one bad URL does not stop the batch.
     """
+
+    try:
+        timeout = validate_timeout(timeout=timeout)
+    except UnsafeUrlError as err:
+        logger.warning("Invalid timeout: %s", err)
+        return {url: f"BLOCKED: {err}" for url in urls}
 
     logger.info(f"Starting check for {len(urls)} URLs with a timeout of {timeout}")
     results: dict[str, str] = {}
