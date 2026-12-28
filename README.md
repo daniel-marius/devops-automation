@@ -242,6 +242,40 @@ uv run --env-file .env python -m devops_automation.interaction_with_os.environme
 Both forms are demonstrations; keep real credentials outside version control.
 Copy `.env.example` to `.env` and add local secrets only to `.env`.
 
+## Interaction-with-OS security fixes
+
+The filesystem and process examples include several application-level
+protections for untrusted paths and process identifiers:
+
+- **CWE-59 improper link resolution:** Directory traversal skips symbolic
+  links. Cleanup, largest-file analysis, and directory copying reject or ignore
+  links instead of following them outside an allowed root.
+- **CWE-367 time-of-check/time-of-use races:** File removal, old-file cleanup,
+  temporary staging, copying, and destination replacement use
+  `dir_fd`, `O_NOFOLLOW`, and inode checks where supported. This keeps checks
+  and operations tied to opened directories and reduces symlink substitution
+  races.
+- **Allowed-root confinement:** Directory-copying, renaming, and secure file
+  removal validate that source and destination paths remain below an explicit
+  allowed root.
+- **Input validation:** TCP ports must be in the range 1–65535, process IDs
+  must be positive, cleanup age must be a positive integer, copy destinations
+  cannot be the allowed root, and nested source symlinks are rejected.
+- **Process safety:** The TCP-port helper runs `lsof` with fixed arguments,
+  starts in simulation mode by default, waits for a bounded graceful timeout,
+  and only escalates to `SIGKILL` when `--force` is explicitly selected.
+- **Filesystem error bounds:** Missing roots, disappearing entries,
+  inaccessible files, and unsupported file types are handled or skipped instead
+  of allowing one bad entry to stop the remaining scan.
+
+These controls reduce filesystem and process-management risks, but are not a
+substitute for OS permissions, trusted service isolation, or network
+egress restrictions. Run the interaction-with-OS unit tests with:
+
+```bash
+uv run pytest -v tests/unit/interaction_with_os
+```
+
 ## Find or free a TCP port
 
 The `devops_automation.interaction_with_os.subprocesses` example uses `lsof` to
