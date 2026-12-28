@@ -277,7 +277,7 @@ def send_http_request(
         connection.close()
 
 
-def validate_timeout(timeout: int) -> int:
+def validate_timeout(timeout: object) -> int:
     """Validate and normalize a request timeout."""
     if isinstance(timeout, bool) or not isinstance(timeout, int):
         raise UnsafeUrlError("Timeout must be an integer")
