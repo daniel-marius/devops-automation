@@ -70,64 +70,54 @@ jobs:
           ignore-unfixed: true
           severity: "CRITICAL,HIGH,MEDIUM,LOW"
 
-  # Run code quality checks only after CodeQL and the dependency scan succeed.
-  lint-static-checks:
-    runs-on: ubuntu-latest
-    name: Lint, Format, Type
+  # Run lint checks only after CodeQL and the dependency scan succeed.
+  lint-check:
     needs: python-dependencies-scan
+    uses: ./.github/workflows/python-check.yml
+    with:
+      check-name: Lint
+      check-command: uv run ruff check .
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
+  # Run format checks only after lint succeeds.
+  format-check:
+    needs: lint-check
+    uses: ./.github/workflows/python-check.yml
+    with:
+      check-name: Format
+      check-command: uv run ruff format --check .
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-
-      - name: Install Python
-        run: uv python install 3.15
-
-      - name: Install dependencies
-        run: uv sync --locked --all-groups
-
-      - name: Show selected Python version
-        run: uv run python --version
-
-      - name: Run lint
-        run: uv run ruff check .
-
-      - name: Check formatting
-        run: uv run ruff format --check .
-
-      - name: Run type
-        run: uv run ty check .
+  # Run type checks only after formatting succeeds.
+  type-check:
+    needs: format-check
+    uses: ./.github/workflows/python-check.yml
+    with:
+      check-name: Type
+      check-command: uv run ty check .
 
   # Run the test suite on the project's CI Python version after static checks.
   tests:
-    runs-on: ubuntu-latest
-    name: Automated testing
-    needs: lint-static-checks
+    needs: [lint-check, format-check, type-check]
     strategy:
       fail-fast: false
       matrix:
         python-version: ['3.15']
+    uses: ./.github/workflows/python-check.yml
+    with:
+      check-name: Automated testing
+      check-command: uv run pytest -v .
+      python-version: ${{ matrix.python-version }}
 
+  # Ensure all required jobs pass before proceeding.
+  ci-pass:
+    if: always()
+    runs-on: ubuntu-latest
+    needs: [tests, lint-check, format-check, type-check]
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          python-version: ${{ matrix.python-version }}
-
-      - name: Install dependencies
-        run: uv sync --locked --all-groups
-
-      - name: Automated tests with Pytest
-        run: uv run pytest -v .
+      - run: |
+          if [[ "${{ needs.tests.result }}" != "success" || "${{ needs.lint-check.result }}" != "success" || "${{ needs.format-check.result }}" != "success" || "${{ needs.type-check.result }}" != "success" ]]; then
+            echo "One or more required jobs failed"
+            exit 1
+          fi
 
   # Publish only validated images from pushes to main, never from PRs or other branches.
   build-and-push:
