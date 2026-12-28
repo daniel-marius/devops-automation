@@ -13,6 +13,7 @@ from devops_automation.http_checker.helper_classes import (
 from devops_automation.http_checker.models import HttpResult
 
 MAX_URL_LENGTH = 8192
+MAX_RESPONSE_BODY_SIZE = 1024 * 1024
 MIN_TIMEOUT = 1
 MAX_TIMEOUT = 300
 
@@ -260,6 +261,12 @@ def send_http_request(
     try:
         connection.request("GET", target, headers={"Host": host_header})
         response = connection.getresponse()
+        # Read the response body up to the maximum allowed size to prevent
+        # resource exhaustion from overly large responses.
+        # CWE-400: Uncontrolled Resource Consumption (Resource Exhaustion)
+        body: bytes = response.read(MAX_RESPONSE_BODY_SIZE + 1)
+        if len(body) > MAX_RESPONSE_BODY_SIZE:
+            raise http.client.HTTPException("HTTP response body too large")
         headers = {name.lower(): value for name, value in response.getheaders()}
         return HttpResult(
             status_code=response.status,

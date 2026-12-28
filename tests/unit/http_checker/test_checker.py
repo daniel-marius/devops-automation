@@ -1,3 +1,4 @@
+import http.client
 import socket
 
 import pytest
@@ -5,7 +6,9 @@ from pytest_mock import MockerFixture
 
 from devops_automation.http_checker.checker import check_urls
 from devops_automation.http_checker.helper_methods import (
+    MAX_RESPONSE_BODY_SIZE,
     sanitize_url,
+    send_http_request,
     validate_url,
 )
 from devops_automation.http_checker.models import HttpResult
@@ -253,3 +256,25 @@ def test_validate_url_returns_resolved_address_for_pinned_request(
         443,
         type=socket.SOCK_STREAM,
     )
+
+
+def test_send_http_request_bounds_response_body(mocker: MockerFixture) -> None:
+    connection = mocker.patch(
+        "devops_automation.http_checker.helper_methods.http.client.HTTPConnection"
+    ).return_value
+    response = connection.getresponse.return_value
+    response.status = 200
+    response.reason = "OK"
+    response.getheaders.return_value = []
+    response.read.return_value = b"x" * (MAX_RESPONSE_BODY_SIZE + 1)
+
+    with pytest.raises(http.client.HTTPException, match="body too large"):
+        send_http_request(
+            url="http://www.example.com/",
+            hostname="www.example.com",
+            address="93.184.216.34",
+            port=80,
+            timeout=5,
+        )
+
+    response.read.assert_called_once_with(MAX_RESPONSE_BODY_SIZE + 1)
