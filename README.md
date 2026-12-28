@@ -120,10 +120,15 @@ Together these boundaries address multiple classes of risk:
   validation while TLS still verifies the original domain name.
 - **Credential disclosure:** URL credentials and common sensitive query values
   are removed before logging or terminal display.
-- **Terminal escape injection:** ANSI and control characters are stripped before
+- **CWE-150 terminal escape injection:** ANSI and control characters are
+  stripped before
   URL-derived values or server status text are printed.
-- **Header denial of service:** Header line size, total size, and header count
-  are capped before Python parses the response.
+- **CWE-400 denial of service:** Header line size, total size, header count,
+  and response body size are capped. Response bodies are limited to 1 MiB,
+  preventing oversized responses from consuming unbounded memory.
+- **CWE-20 improper input validation:** URL length and control characters,
+  hostname syntax, ports, resolved addresses, and timeout values are validated
+  at the CLI and network boundaries. The timeout range is 1–300 seconds.
 - **Redirect abuse:** Redirect chains are bounded and every destination is
   resolved and validated before the next request.
 
@@ -131,6 +136,14 @@ These checks are application-layer mitigations, not a complete network security
 boundary. Production systems should also restrict outbound traffic with firewall
 rules or proxies, isolate the checker process, and use authenticated monitoring
 for allowed destinations.
+
+The HTTP checker includes unit tests for the CLI, orchestration logic, URL and
+timeout helpers, HTTP transport, bounded header parsing, pinned HTTPS connection,
+and Pydantic result model:
+
+```bash
+uv run pytest -v tests/unit/http_checker
+```
 
 An example redirect flow is:
 
