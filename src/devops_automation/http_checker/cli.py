@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 @click.option(
     "--timeout",
     default=5,
-    type=int,
+    type=click.IntRange(min=1, max=300),
     help="Timeout in seconds for each request.",
 )
 @click.option("--verbose", "-v", is_flag=True, help="Enable debug logging.")
@@ -46,8 +46,8 @@ def main(urls: Collection[str], timeout: int, verbose: bool) -> None:
         "Received urls: %s",
         [sanitize_terminal_output(value=sanitize_url(url=url)) for url in urls],
     )
-    logger.debug(f"Received timeout: {timeout}")
-    logger.debug(f"Received verbose: {verbose}")
+    logger.debug("Received timeout: %s", timeout)
+    logger.debug("Received verbose: %s", verbose)
 
     if not urls:
         logger.warning("No URLs provided to check.")

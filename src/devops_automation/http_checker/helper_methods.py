@@ -12,6 +12,22 @@ from devops_automation.http_checker.helper_classes import (
 )
 from devops_automation.http_checker.models import HttpResult
 
+MAX_URL_LENGTH = 8192
+MAX_RESPONSE_BODY_SIZE = 1024 * 1024
+MIN_TIMEOUT = 1
+MAX_TIMEOUT = 300
+
+
+def create_tls_context() -> ssl.SSLContext:
+    """Create an HTTPS context that rejects legacy TLS protocol versions."""
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.maximum_version = ssl.TLSVersion.TLSv1_3
+    context.check_hostname = True
+    context.verify_mode = ssl.CERT_REQUIRED
+    context.load_default_certs(purpose=ssl.Purpose.SERVER_AUTH)
+    return context
+
 
 def sanitize_terminal_output(value: str) -> str:
     """
@@ -162,10 +178,66 @@ def send_http_request(
         HttpResult: The result of the HTTP request.
     """
 
-    parsed = urlparse(url=url)
+    timeout = validate_timeout(timeout=timeout)
+
+    if not isinstance(url, str) or len(url) > MAX_URL_LENGTH:
+        raise UnsafeUrlError("URL is too long")
+    if any(ord(char) < 32 or ord(char) == 127 for char in url):
+        raise UnsafeUrlError("URL contains invalid control characters")
+
+    try:
+        parsed = urlparse(url=url)
+        parsed_port = parsed.port
+    except ValueError as exc:
+        raise UnsafeUrlError("Invalid URL") from exc
+
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise UnsafeUrlError("Invalid HTTP URL")
+    if parsed.username or parsed.password:
+        raise UnsafeUrlError("URLs must not include embedded credentials")
+    if parsed_port is not None and not 1 <= parsed_port <= 65535:
+        raise UnsafeUrlError("Invalid URL port")
+    if parsed_port is not None and port != parsed_port:
+        raise UnsafeUrlError("URL and connection ports do not match")
+
+    if (
+        not isinstance(hostname, str)
+        or not hostname
+        or any(
+            char.isspace() or ord(char) < 32 or ord(char) == 127 for char in hostname
+        )
+        or "/" in hostname
+        or "\\" in hostname
+        or "@" in hostname
+    ):
+        raise UnsafeUrlError("Invalid request hostname")
+
+    try:
+        connection_address = ip_address(address)
+    except ValueError as exc:
+        raise UnsafeUrlError("Invalid connection address") from exc
+    if (
+        not connection_address.is_global
+        or connection_address.is_private
+        or connection_address.is_loopback
+        or connection_address.is_link_local
+        or connection_address.is_multicast
+        or connection_address.is_reserved
+        or connection_address.is_unspecified
+    ):
+        raise UnsafeUrlError("Connection address must be publicly routable")
+
+    if not 1 <= port <= 65535:
+        raise UnsafeUrlError("Invalid URL port")
+
     target: str = parsed.path or "/"
     if parsed.query:
         target = f"{target}?{parsed.query}"
+
+    if len(target) > MAX_URL_LENGTH or any(
+        ord(char) < 32 or ord(char) == 127 for char in target
+    ):
+        raise UnsafeUrlError("Invalid request target")
 
     # Include a non-default port in the Host header while preserving virtual-host
     # routing for servers that serve many domains.
@@ -176,7 +248,7 @@ def send_http_request(
         host_header = f"{hostname}:{port}"
 
     if parsed.scheme == "https":
-        context: ssl.SSLContext = ssl.create_default_context()
+        context: ssl.SSLContext = create_tls_context()
         # This pinned connection prevents DNS resolution from changing between
         # validation and socket connection (DNS rebinding).
         connection = PinningHTTPSConnection(
@@ -200,6 +272,12 @@ def send_http_request(
     try:
         connection.request("GET", target, headers={"Host": host_header})
         response = connection.getresponse()
+        # Read the response body up to the maximum allowed size to prevent
+        # resource exhaustion from overly large responses.
+        # CWE-400: Uncontrolled Resource Consumption (Resource Exhaustion)
+        body: bytes = response.read(MAX_RESPONSE_BODY_SIZE + 1)
+        if len(body) > MAX_RESPONSE_BODY_SIZE:
+            raise http.client.HTTPException("HTTP response body too large")
         headers = {name.lower(): value for name, value in response.getheaders()}
         return HttpResult(
             status_code=response.status,
@@ -208,6 +286,17 @@ def send_http_request(
         )
     finally:
         connection.close()
+
+
+def validate_timeout(timeout: object) -> int:
+    """Validate and normalize a request timeout."""
+    if isinstance(timeout, bool) or not isinstance(timeout, int):
+        raise UnsafeUrlError("Timeout must be an integer")
+    if not MIN_TIMEOUT <= timeout <= MAX_TIMEOUT:
+        raise UnsafeUrlError(
+            f"Timeout must be between {MIN_TIMEOUT} and {MAX_TIMEOUT} seconds"
+        )
+    return timeout
 
 
 def validate_url(url: str) -> tuple[str, str, int]:
@@ -236,6 +325,13 @@ def validate_url(url: str) -> tuple[str, str, int]:
     Raises:
         UnsafeUrlError: If the URL is invalid or resolves to a non-public IP address.
     """
+
+    if not isinstance(url, str):
+        raise UnsafeUrlError("URL must be a string")
+    if len(url) > MAX_URL_LENGTH:
+        raise UnsafeUrlError("URL is too long")
+    if any(ord(char) < 32 or ord(char) == 127 for char in url):
+        raise UnsafeUrlError("URL contains invalid control characters")
 
     try:
         parsed = urlparse(url)

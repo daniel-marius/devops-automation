@@ -1,3 +1,4 @@
+import http.client
 import socket
 
 import pytest
@@ -5,7 +6,9 @@ from pytest_mock import MockerFixture
 
 from devops_automation.http_checker.checker import check_urls
 from devops_automation.http_checker.helper_methods import (
+    MAX_RESPONSE_BODY_SIZE,
     sanitize_url,
+    send_http_request,
     validate_url,
 )
 from devops_automation.http_checker.models import HttpResult
@@ -150,6 +153,35 @@ def test_check_urls_custom_timeout(mocker: MockerFixture):
     assert results[urls[0]] == "200 OK"
 
 
+def test_check_urls_sanitizes_server_reason(mocker: MockerFixture) -> None:
+    mock_send = mocker.patch(
+        "devops_automation.http_checker.checker._send_http_request",
+        return_value=HttpResult(
+            status_code=500,
+            reason="Server\x1b[31m Error\r\nInjected",
+            headers={},
+        ),
+    )
+
+    url = "https://www.example.com"
+    results = check_urls([url])
+
+    assert results[url] == "500 Server ErrorInjected"
+    mock_send.assert_called_once()
+
+
+def test_check_urls_rejects_invalid_timeout(mocker: MockerFixture) -> None:
+    mock_send = mocker.patch(
+        "devops_automation.http_checker.checker._send_http_request"
+    )
+    url = "https://www.example.com"
+
+    results = check_urls([url], timeout=-1)
+
+    assert results[url].startswith("BLOCKED:")
+    mock_send.assert_not_called()
+
+
 @pytest.mark.parametrize(
     "url",
     [
@@ -241,3 +273,25 @@ def test_validate_url_returns_resolved_address_for_pinned_request(
         443,
         type=socket.SOCK_STREAM,
     )
+
+
+def test_send_http_request_bounds_response_body(mocker: MockerFixture) -> None:
+    connection = mocker.patch(
+        "devops_automation.http_checker.helper_methods.http.client.HTTPConnection"
+    ).return_value
+    response = connection.getresponse.return_value
+    response.status = 200
+    response.reason = "OK"
+    response.getheaders.return_value = []
+    response.read.return_value = b"x" * (MAX_RESPONSE_BODY_SIZE + 1)
+
+    with pytest.raises(http.client.HTTPException, match="body too large"):
+        send_http_request(
+            url="http://www.example.com/",
+            hostname="www.example.com",
+            address="93.184.216.34",
+            port=80,
+            timeout=5,
+        )
+
+    response.read.assert_called_once_with(MAX_RESPONSE_BODY_SIZE + 1)
