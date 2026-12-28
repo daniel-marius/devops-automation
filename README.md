@@ -445,6 +445,13 @@ checks, then the test suite. On pushes to `main`, it builds and scans the
 Docker image before pushing it. It also runs on pushes to other branches,
 pull requests targeting `main`, and manual dispatches.
 
+Python setup and dependency installation are shared by a reusable workflow in
+`.github/workflows/python-check.yml`. The main
+`.github/workflows/workflow-ci.yml` calls this workflow for lint, formatting,
+type checking, and tests. Each check receives its command and optional Python
+version from the caller, keeping the jobs consistent while allowing them to
+remain separate CI steps.
+
 Run the local quality checks with Make:
 
 ```bash

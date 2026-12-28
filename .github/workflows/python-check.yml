@@ -1,0 +1,46 @@
+name: Python checks
+
+on:
+  # Trigger the workflow on workflow_call event
+  workflow_call:
+    inputs:
+      check-name:
+        description: Display name for the check
+        required: true
+        type: string
+      check-command:
+        description: Command to run for the check
+        required: true
+        type: string
+      check-version:
+        description: Python version to use for the check
+        required: false
+        default: "3.15"
+        type: string
+        
+jobs:
+  # Job to run the specified Python check
+  python-check:
+    name: ${{ inputs.check-name }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          python-version: ${{ inputs.check-version }}
+
+      - name: Install dependencies
+        run: uv sync --locked --all-groups
+
+      - name: Show selected Python version
+        run: uv run python --version
+
+      - name: Run check
+        env:
+          CHECK_COMMAND: ${{ inputs.check-command}}
+        run: bash -e -c "$CHECK_COMMAND"
