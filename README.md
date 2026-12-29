@@ -274,6 +274,12 @@ egress restrictions. Run the interaction-with-OS unit tests with:
 uv run pytest -v tests/unit/interaction_with_os
 ```
 
+Old-file cleanup rejects `..` and symbolic links in every component of its
+root path. Its directory descriptors reduce path-substitution races, but
+untrusted users must not be able to move the root or scanned directories or
+replace their entries during cleanup. In particular, a file can be replaced
+between its final identity check and unlink.
+
 ### Secure directory operations
 
 `SecureDirectories` manages files below an existing, trusted root on POSIX
