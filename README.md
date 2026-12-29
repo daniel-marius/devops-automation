@@ -274,6 +274,44 @@ egress restrictions. Run the interaction-with-OS unit tests with:
 uv run pytest -v tests/unit/interaction_with_os
 ```
 
+### Secure directory operations
+
+`SecureDirectories` manages files below an existing, trusted root on POSIX
+systems. This example assumes `reports` does not exist and `old.txt` is an
+existing regular file in the root. The context manager closes its descriptor:
+
+```python
+from pathlib import Path
+
+from devops_automation.interaction_with_os.filesystem.os_directories import (
+    SecureDirectories,
+)
+
+with SecureDirectories(Path("/srv/app-data")) as directories:
+    directories.secure_mkdir("reports")
+    directories.traverse("reports")
+    directories.secure_remove("old.txt")
+```
+
+The root defaults to the current working directory. Paths may be relative to
+the root or absolute paths inside it; parent (`..`) components are rejected.
+Operations open directories relative to file descriptors without following
+symbolic links. Traversal logs entries and skips symbolic links and special
+files. New directories request mode `0o700`, subject to the process umask.
+
+The root path is resolved when the manager is created, so its path and
+ancestors must be trusted. Untrusted users must not be able to move the root
+or its directories while operations run. File removal checks the entry type
+before unlinking, but another process can replace the entry between those
+steps. Removing a file unlinks it; it does not securely erase its contents.
+Use filesystem permissions and isolation to enforce these requirements.
+
+Run the focused tests with:
+
+```bash
+uv run pytest -v tests/unit/interaction_with_os/test_os_directories.py
+```
+
 ## Find or free a TCP port
 
 The `devops_automation.interaction_with_os.subprocesses` example uses `lsof` to

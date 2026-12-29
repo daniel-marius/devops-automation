@@ -3,253 +3,256 @@
 import logging
 import os
 import stat
-from collections.abc import Callable
-from enum import Enum
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
+from types import TracebackType
+from typing import Self
 
 logger: logging.Logger = logging.getLogger(__name__)
 
 
-class Action(str, Enum):
-    CREATE = "create"
-    CHANGE = "change"
-    DELETE = "delete"
-    RENAME = "rename"
+class SecureDirectories:
+    """Operate relative to a trusted root directory on POSIX systems.
 
-
-class OsDirectories:
-    """Class to manage OS directories with secure operations and logging."""
+    The root and directories under it must not be renamed by untrusted users
+    while operations are in progress. Concurrent replacement of a file between
+    its type check and removal may cause a different directory entry to be
+    unlinked, although symbolic links are never followed.
+    """
 
     def __init__(self, allowed_root: Path | None = None) -> None:
-        root = allowed_root if allowed_root is not None else Path.cwd()
-        if root.is_symlink():
-            raise ValueError("Allowed root must not be a symlink")
-        self.allowed_root = root.resolve(strict=True)
-        if not self.allowed_root.is_dir():
-            raise NotADirectoryError(
-                f"Allowed root is not a directory: {self.allowed_root}"
-            )
-        self.path_parent_0: Callable[[], str] = os.getcwd
-        self.file_path: str = os.path.realpath(__file__)
-        self.pr: str = os.path.dirname(self.file_path)
+        """Initialize the secure directories manager."""
 
-    def create_ch_dir(
-        self,
-        dir_path: str | os.PathLike[str],
-        action: Action = Action.CREATE,
-    ) -> None:
-        """Create or change the current working directory securely.
+        if os.name != "posix":
+            raise NotImplementedError("POSIX is required")
 
-        Parameters:
-        - dir_path: The directory path to create or change to.
-        - action: The action to perform (CREATE or CHANGE).
+        self.allowed_root: Path = (
+            allowed_root if allowed_root is not None else Path.cwd()
+        ).resolve(strict=True)
 
-        Raises:
-        - ValueError: If the action is invalid.
-        """
+        flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        flags |= getattr(os, "O_CLOEXEC", 0)
 
-        if action == Action.CREATE:
-            logger.info("\nBefore creation: ")
-            self.traverse(path=os.path.dirname(dir_path))
-            if not os.path.exists(dir_path):
-                os.mkdir(dir_path)
-            logger.info("\nAfter creation: ")
-            self.traverse(path=os.path.dirname(dir_path))
-        elif action == Action.CHANGE:
-            logger.info("\nBefore changing: ")
-            logger.info(os.getcwd())
-            os.chdir(dir_path)
-            logger.info("\nAfter changing: ")
-            logger.info(os.getcwd())
-        else:
-            logger.info("Invalid action")
-
-    def rename_delete_files(
-        self,
-        file_path: str | os.PathLike[str],
-        action: Action = Action.DELETE,
-        new_name: str = "rename.txt",
-    ) -> None:
-        """Rename or delete a file securely.
-
-        Parameters:
-        - file_path: The path to the file to rename or delete.
-        - action: The action to perform (DELETE or RENAME).
-        - new_name: The new name for the file if renaming.
-
-        Raises:
-        - ValueError: If the action is invalid or the new name is not a plain filename.
-        """
+        self.root_fd: int | None = os.open(self.allowed_root, flags)
 
         try:
-            source = self._contained_file(file_path=file_path)
-        except FileNotFoundError:
-            logger.info("File does not exist; cannot delete or rename")
-            return
+            if not stat.S_ISDIR(os.fstat(self.root_fd).st_mode):
+                raise NotADirectoryError(self.allowed_root)
+        except BaseException:
+            os.close(self.root_fd)
+            raise
 
-        if action == Action.DELETE:
-            logger.info("\nBefore Removal :")
-            self.traverse(path=source.parent)
+    def close(self) -> None:
+        """Close the root directory file descriptor."""
 
-            self._secure_remove(file_path=file_path)
+        if self.root_fd is not None:
+            os.close(self.root_fd)
+            self.root_fd = None
 
-            logger.info("\n\nAfter Removal")
-            self.traverse(path=source.parent)
-        elif action == Action.RENAME:
-            if Path(new_name).name != new_name or new_name in {"", ".", ".."}:
-                raise ValueError("New name must be a plain filename")
+    def __enter__(self) -> Self:
+        """Enter the context manager."""
 
-            destination: Path = source.parent / new_name
-            if destination.is_symlink():
-                raise ValueError("Destination must not be a symlink")
-            destination: Path = destination.resolve(strict=False)
-            try:
-                destination.relative_to(self.allowed_root)
-            except ValueError as exc:
-                raise ValueError(
-                    f"Destination must be inside allowed root: {self.allowed_root}"
-                ) from exc
+        return self
 
-            logger.info("\nBefore Rename :")
-            self.traverse(path=source.parent)
-            os.rename(src=source, dst=destination)
-            logger.info("\n\nAfter Rename :")
-            self.traverse(path=source.parent)
-        else:
-            logger.info("Invalid action")
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        """Exit the context manager."""
+
+        self.close()
 
     def traverse(
         self,
-        path: str | os.PathLike[str],
-        tr_all: bool = False,
+        path: str | os.PathLike[str] = ".",
     ) -> None:
-        """
-        CWE-59 - Improper Link Resolution Before File Access
-        Securely traverse the directory, avoiding symbolic links to prevent improper link resolution.
-        Logs the files and directories encountered.
-        """
+        """Traverse the directory tree starting from the given path."""
 
-        directory: Path = Path(path).resolve(strict=True)
-
-        if not directory.is_dir():
-            raise NotADirectoryError(directory)
-
-        if tr_all:
-            for root, directories, files in os.walk(directory, followlinks=False):
-                root_path = Path(root)
-                for name in list(directories):
-                    if (root_path / name).is_symlink():
-                        logger.warning("Skipping symbolic link: %s", root_path / name)
-                        directories.remove(name)
-                for name in files:
-                    file_path = root_path / name
-                    if file_path.is_symlink():
-                        logger.warning("Skipping symbolic link: %s", file_path)
-                        continue
-                    logger.info("File %s", name)
-            return
-
-        with os.scandir(directory) as entries:
-            for entry in entries:
-                # Do not follow symbolic links.
-                if entry.is_symlink():
-                    logger.warning("Skipping symbolic link: %s", entry.path)
-                    continue
-
-                if entry.is_dir(follow_symlinks=False):
-                    logger.info("Dir: %s", entry.path)
-
-                    self.traverse(
-                        path=entry.path,
-                        tr_all=False,
-                    )
-
-                elif entry.is_file(follow_symlinks=False):
-                    logger.info("%s", entry.path)
-
-    def _contained_file(self, file_path: str | os.PathLike[str]) -> Path:
-        """Ensure the file path is contained within the allowed root and is a regular file.
-
-        Parameters:
-        - file_path: The path to the file to check.
-
-        Returns:
-        - The resolved Path object of the file.
-
-        Raises:
-        - ValueError: If the file path is a symlink, not a regular file, or outside the allowed root.
-        """
-
-        path: Path = Path(file_path)
-        if path.is_symlink():
-            raise ValueError("File path must not be a symlink")
-
-        resolved: Path = path.resolve(strict=True)
-        if not resolved.is_file():
-            raise ValueError("Path must be a regular file")
+        parts = self._parts(path, allow_root=True)
+        directory_fd = self._open_dir(parts)
 
         try:
-            resolved.relative_to(self.allowed_root)
-        except ValueError as exc:
-            raise ValueError(
-                f"File path must be inside allowed root: {self.allowed_root}"
-            ) from exc
-        return resolved
+            self._walk(directory_fd, str(path))
+        finally:
+            os.close(directory_fd)
 
-    def _secure_remove(
+    def secure_mkdir(
+        self,
+        directory_path: str | os.PathLike[str],
+    ) -> None:
+        """Create a secure directory with restricted permissions."""
+
+        with self._parent(directory_path) as (parent_fd, dirname):
+            os.mkdir(
+                dirname,
+                mode=0o700,
+                dir_fd=parent_fd,
+            )
+
+            logger.info("Created directory: %s", dirname)
+
+    def secure_remove(
         self,
         file_path: str | os.PathLike[str],
     ) -> None:
-        """
-        CWE-367 - Time-of-check Time-of-use (TOCTOU) Race Condition
-        This method securely removes a file by ensuring it is within the allowed root
-        and by using file descriptors to avoid TOCTOU race conditions.
-        """
+        """Securely remove a regular file."""
 
-        root_fd: int = os.open(
-            self.allowed_root,
-            os.O_RDONLY | os.O_DIRECTORY,
-        )
+        with self._parent(file_path) as (parent_fd, filename):
+            info = os.stat(
+                filename,
+                dir_fd=parent_fd,
+                follow_symlinks=False,
+            )
 
-        try:
-            path: Path = Path(file_path)
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError("Target must be a regular file")
 
-            if not path.is_absolute():
-                path = Path.cwd() / path
+            os.unlink(filename, dir_fd=parent_fd)
 
-            relative_path: Path = path.relative_to(self.allowed_root)
+            logger.info("Removed: %s", filename)
 
-            if not relative_path.parts:
-                raise ValueError("Cannot remove the allowed root")
+    def _parts(
+        self,
+        path: str | os.PathLike[str],
+        allow_root: bool = False,
+    ) -> tuple[str, ...]:
 
-            parent_fd: int = os.dup(root_fd)
+        path = Path(path)
+
+        if ".." in path.parts:
+            raise ValueError("Invalid path component")
+
+        if path.is_absolute():
+            absolute = Path(os.path.abspath(path))
 
             try:
-                for part in relative_path.parts[:-1]:
-                    next_fd: int = os.open(
-                        part,
-                        os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
-                        dir_fd=parent_fd,
-                    )
+                path = absolute.relative_to(self.allowed_root)
+            except ValueError as exc:
+                raise ValueError("Path outside allowed root") from exc
 
-                    os.close(parent_fd)
-                    parent_fd: int = next_fd
+        parts = path.parts
 
-                filename: str = relative_path.parts[-1]
+        if any(part in {"..", ".", ""} for part in parts):
+            raise ValueError("Invalid path component")
 
-                file_stat = os.stat(
-                    path=filename,
-                    dir_fd=parent_fd,
-                    follow_symlinks=False,
+        if not parts and not allow_root:
+            raise ValueError("Root cannot be used as a file")
+
+        return parts
+
+    def _open_dir(self, parts: tuple[str, ...]) -> int:
+        if self.root_fd is None:
+            raise ValueError("SecureDirectories is closed")
+
+        fd = os.dup(self.root_fd)
+
+        flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        flags |= getattr(os, "O_CLOEXEC", 0)
+
+        try:
+            for part in parts:
+                next_fd = os.open(
+                    part,
+                    flags,
+                    dir_fd=fd,
                 )
 
-                if not stat.S_ISREG(file_stat.st_mode):
-                    raise ValueError("Path must be a regular file")
+                os.close(fd)
+                fd = next_fd
 
-                os.unlink(path=filename, dir_fd=parent_fd)
+            return fd
 
-            finally:
-                os.close(fd=parent_fd)
+        except Exception:
+            os.close(fd)
+            raise
 
+    @contextmanager
+    def _parent(
+        self,
+        path: str | os.PathLike[str],
+    ) -> Generator[tuple[int, str]]:
+
+        parts = self._parts(path)
+
+        parent_fd = self._open_dir(parts[:-1])
+
+        try:
+            yield parent_fd, parts[-1]
         finally:
-            os.close(fd=root_fd)
+            os.close(parent_fd)
+
+    def _walk(self, directory_fd: int, display_path: str) -> None:
+
+        scan_fd = os.dup(directory_fd)
+
+        try:
+            with os.scandir(scan_fd) as entries:
+                for entry in entries:
+                    try:
+                        info = os.stat(
+                            entry.name,
+                            dir_fd=directory_fd,
+                            follow_symlinks=False,
+                        )
+                    except FileNotFoundError:
+                        continue
+
+                    if stat.S_ISLNK(info.st_mode):
+                        logger.warning(
+                            "Skipping symbolic link: %s",
+                            entry.name,
+                        )
+                        continue
+
+                    if stat.S_ISDIR(info.st_mode):
+                        logger.info(
+                            "Dir: %s",
+                            os.path.join(display_path, entry.name),
+                        )
+
+                        flags = (
+                            os.O_RDONLY
+                            | os.O_DIRECTORY
+                            | os.O_NOFOLLOW
+                            | getattr(os, "O_CLOEXEC", 0)
+                        )
+
+                        try:
+                            child_fd = os.open(
+                                entry.name,
+                                flags,
+                                dir_fd=directory_fd,
+                            )
+                        except (FileNotFoundError, NotADirectoryError, OSError) as exc:
+                            logger.warning(
+                                "Cannot safely open directory %s: %s",
+                                entry.name,
+                                exc,
+                            )
+                            continue
+
+                        try:
+                            if stat.S_ISDIR(os.fstat(child_fd).st_mode):
+                                self._walk(
+                                    child_fd,
+                                    os.path.join(display_path, entry.name),
+                                )
+                        finally:
+                            os.close(child_fd)
+
+                    elif stat.S_ISREG(info.st_mode):
+                        logger.info(
+                            "File: %s",
+                            os.path.join(display_path, entry.name),
+                        )
+
+                    else:
+                        logger.warning(
+                            "Skipping special filesystem entry: %s",
+                            entry.name,
+                        )
+        finally:
+            os.close(scan_fd)
