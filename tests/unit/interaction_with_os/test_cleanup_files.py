@@ -73,6 +73,90 @@ def test_cleanup_deletes_old_files_and_skips_symlinks(
     ]
 
 
+def test_cleanup_rejects_root_swapped_for_symlink(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "cleanup"
+    root.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    outside_file = outside / "old.txt"
+    outside_file.write_text("keep")
+    old_timestamp = time.time() - 31 * 86400
+    os.utime(outside_file, (old_timestamp, old_timestamp))
+
+    original_is_symlink = Path.is_symlink
+    original_open = os.open
+    swapped = False
+
+    def swap_root() -> None:
+        nonlocal swapped
+        if not swapped:
+            root.rename(tmp_path / "original")
+            root.symlink_to(outside, target_is_directory=True)
+            swapped = True
+
+    def check_symlink(path: Path) -> bool:
+        result = original_is_symlink(path)
+        if path == root:
+            swap_root()
+        return result
+
+    def open_after_swap(
+        path: str | os.PathLike[str], flags: int, *args: int, **kwargs: int
+    ) -> int:
+        if path == root or (path == root.name and "dir_fd" in kwargs):
+            swap_root()
+        return original_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "is_symlink", check_symlink)
+    monkeypatch.setattr(os, "open", open_after_swap)
+    monkeypatch.setattr(os, "supports_dir_fd", os.supports_dir_fd | {open_after_swap})
+
+    with pytest.raises(NotADirectoryError):
+        clean_old_files(root, delete=True)
+
+    assert swapped
+    assert outside_file.read_text() == "keep"
+
+
+def test_cleanup_rejects_ancestor_swapped_for_symlink(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    parent = tmp_path / "parent"
+    root = parent / "cleanup"
+    root.mkdir(parents=True)
+    outside_root = tmp_path / "outside" / "cleanup"
+    outside_root.mkdir(parents=True)
+    outside_file = outside_root / "old.txt"
+    outside_file.write_text("keep")
+    old_timestamp = time.time() - 31 * 86400
+    os.utime(outside_file, (old_timestamp, old_timestamp))
+    original_open = os.open
+    swapped = False
+
+    def open_after_swap(
+        path: str | os.PathLike[str], flags: int, *args: int, **kwargs: int
+    ) -> int:
+        nonlocal swapped
+        if not swapped and (
+            path == root or (path == parent.name and "dir_fd" in kwargs)
+        ):
+            parent.rename(tmp_path / "original")
+            parent.symlink_to(tmp_path / "outside", target_is_directory=True)
+            swapped = True
+        return original_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", open_after_swap)
+    monkeypatch.setattr(os, "supports_dir_fd", os.supports_dir_fd | {open_after_swap})
+
+    with pytest.raises(NotADirectoryError):
+        clean_old_files(root, delete=True)
+
+    assert swapped
+    assert outside_file.read_text() == "keep"
+
+
 def test_cleanup_rejects_non_directory_paths(tmp_path: Path) -> None:
     file_path = tmp_path / "file.txt"
     file_path.write_text("contents")
@@ -80,6 +164,21 @@ def test_cleanup_rejects_non_directory_paths(tmp_path: Path) -> None:
     # Reject a file as the cleanup root rather than scanning it.
     with pytest.raises(NotADirectoryError, match="is not a directory"):
         clean_old_files(file_path)
+
+
+def test_cleanup_rejects_symlinked_ancestor(tmp_path: Path) -> None:
+    actual = tmp_path / "actual"
+    (actual / "cleanup").mkdir(parents=True)
+    link = tmp_path / "link"
+    link.symlink_to(actual, target_is_directory=True)
+
+    with pytest.raises(OSError):
+        clean_old_files(link / "cleanup")
+
+
+def test_cleanup_rejects_parent_components(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="parent components"):
+        clean_old_files(tmp_path / "missing" / "..")
 
 
 @pytest.mark.parametrize("days", [0, -1])

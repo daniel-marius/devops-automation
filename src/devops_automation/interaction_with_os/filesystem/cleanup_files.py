@@ -1,4 +1,4 @@
-"""Securely clean old files in a directory, avoiding TOCTOU race conditions."""
+"""Clean old files using descriptor-relative filesystem operations."""
 
 import logging
 import os
@@ -16,8 +16,11 @@ def clean_old_files(
 ) -> None:
     """
     CWE-367 - Time-of-check Time-of-use (TOCTOU) Race Condition
-    Securely cleans old files in a directory, avoiding TOCTOU race conditions.
+    Clean old files without following symlinks in the root path or tree.
     Logs the files that would be deleted or have been deleted.
+    Directory ancestors and scanned directories must not be movable or writable
+    by untrusted users. A file can be replaced between its final check and
+    unlink, so the checks cannot guarantee which entry is removed.
     Parameters:
     - folder: The directory to scan for old files.
     - days: The age threshold in days for files to be considered old.
@@ -36,14 +39,22 @@ def clean_old_files(
         )
 
     root_input: Path = Path(folder)
-    if root_input.is_symlink():
-        raise NotADirectoryError(f"{root_input} is not a directory")
-    root: Path = root_input.resolve(strict=True)
-    if not root.is_dir():
-        raise NotADirectoryError(f"{root} is not a directory")
-
+    if ".." in root_input.parts:
+        raise ValueError("Root path must not contain parent components")
+    root: Path = Path(os.path.abspath(root_input))
     flags: int = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    root_fd: int = os.open(root, flags)
+    root_fd: int = os.open(root.anchor, flags)
+    try:
+        for component in root.parts[1:]:
+            next_fd = os.open(component, flags, dir_fd=root_fd)
+            os.close(root_fd)
+            root_fd = next_fd
+    except NotADirectoryError as exc:
+        os.close(root_fd)
+        raise NotADirectoryError(f"{root_input} is not a directory") from exc
+    except BaseException:
+        os.close(root_fd)
+        raise
 
     cutoff: float = time.time() - days * 86400
     count: int = 0
